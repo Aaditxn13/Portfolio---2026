@@ -22,6 +22,12 @@
         return;
     }
 
+    // Background parallax (see uParallax in the fragment shader). The max
+    // shift must stay within the zoom margin: (1 - 1 / PARALLAX_ZOOM) / 2.
+    const PARALLAX_ZOOM = 1.35;
+    const PARALLAX_X = 0.12;
+    const PARALLAX_Y = 0.06;
+
     const cardVertexShader = /* glsl */ `
         varying vec2 vUv;
         varying vec2 vScreenSpaceUv;
@@ -43,6 +49,8 @@
         uniform float uAspectRatio;
         uniform vec2 uSizePx;
         uniform float uCornerRadius;
+        uniform vec2 uParallax;   // per-card image offset from its screen position
+        uniform float uZoom;      // image zoom, leaves room for the parallax shift
 
         varying vec2 vUv;
         varying vec2 vScreenSpaceUv;
@@ -115,7 +123,9 @@
             displacement -= liquidPush;
             displacement = mix(displacement, -liquidPush, mouseInfluence * 0.7);
 
-            vec2 finalUv = uv + displacement;
+            // 3. Parallax: the image is zoomed slightly and offset by where the
+            //    card sits on screen, so it drifts slower than the card.
+            vec2 finalUv = (uv - 0.5) / uZoom + 0.5 + uParallax + displacement;
 
             vec3 color = texture2D(uImage, finalUv).rgb;
 
@@ -222,7 +232,9 @@
                     uTime:         { value: 0 },
                     uAspectRatio:  { value: 1 },
                     uSizePx:       { value: new THREE.Vector2(100, 100) },
-                    uCornerRadius: { value: 8 }
+                    uCornerRadius: { value: 8 },
+                    uParallax:     { value: new THREE.Vector2(0, 0) },
+                    uZoom:         { value: PARALLAX_ZOOM }
                 },
                 transparent: true,
                 depthTest: false,
@@ -270,6 +282,8 @@
 
         function layoutMeshes() {
             const containerRect = container.getBoundingClientRect();
+            const vw = window.innerWidth || 1;
+            const vh = window.innerHeight || 1;
             cardData.forEach((d) => {
                 const r = d.card.getBoundingClientRect();
                 if (!r.width || !r.height) return;
@@ -279,8 +293,15 @@
                 d.mesh.position.set(cx, cy, 0);
                 d.mesh.scale.set(r.width, r.height, 1);
                 d.material.uniforms.uSizePx.value.set(r.width, r.height);
+                // -1 … 1 across the viewport → UV offset within the zoom margin.
+                const nx = Math.max(-1, Math.min(1, ((r.left + r.width / 2) - vw / 2) / vw));
+                const ny = Math.max(-1, Math.min(1, ((r.top + r.height / 2) - vh / 2) / vh));
+                d.material.uniforms.uParallax.value.set(nx * PARALLAX_X, -ny * PARALLAX_Y);
             });
         }
+
+        window.addEventListener('work-carousel:move', () => { layoutDirty = true; });
+        window.addEventListener('scroll', () => { layoutDirty = true; }, { passive: true });
 
         function onPointerMove(e) {
             if (!inView) return;

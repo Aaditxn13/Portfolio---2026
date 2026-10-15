@@ -278,7 +278,11 @@
     function applyTint() {
         const dark = document.body && document.body.classList.contains('night-mode');
         uniforms.u_shadowTint.value.copy(dark ? TINT_DARK : TINT_LIGHT);
-        uniforms.u_isDark.value = dark ? 1.0 : 0.0;
+        // The moon light is no longer drawn here: it lives in its own
+        // full-hero layer (.hero-v2__moonlight in style.css), so the tree
+        // canvas stays the same size in every theme and the light isn't
+        // clipped to it. u_isDark stays 0, which leaves only the silhouette.
+        uniforms.u_isDark.value = 0.0;
     }
     // Initial set + observe so theme toggles apply live without a reload.
     applyTint();

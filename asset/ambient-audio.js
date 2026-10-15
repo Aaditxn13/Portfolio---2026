@@ -24,7 +24,7 @@
     const audio = document.getElementById('ambient-leaves');
     if (!audio) return;
 
-    const AMBIENT_VOLUME = 1.0;
+    const AMBIENT_VOLUME = 0.3; // kept low so it sits under the page
 
     // Set volume up front. Muted state is independent of volume in HTML5
     // audio: when we unmute, this volume kicks in immediately.

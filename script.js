@@ -81,7 +81,7 @@ function scheduleDeferredSiteScripts() {
     const loadAmbient = () => {
         if (document.querySelector('script[data-ambient-audio]')) return;
         const script = document.createElement('script');
-        script.src = 'asset/ambient-audio.js';
+        script.src = 'asset/ambient-audio.js?v=quiet-1';
         script.defer = true;
         script.dataset.ambientAudio = 'true';
         document.body.appendChild(script);
@@ -667,36 +667,49 @@ footerMounts.forEach(mount => {
         <footer class="site-footer">
             <div class="container">
                 <section class="footer-cta-shell" aria-labelledby="footer-heading">
+                    <!-- Sticky note (Figma: Portfolio-26, node 785:10114). Built in code;
+                         only the cast shadow and the ruled line are SVG assets.
+                         initStickyNoteScroll() strikes "Portfolio 2.0" and writes
+                         "WIP" beside "Side Project" as the page scrolls. -->
                     <div class="footer-sticker-stack" aria-hidden="true">
-                        <!-- SVG Drop Shadow Overlay -->
                         <div class="sticker-shadow">
-                            <svg xmlns="http://www.w3.org/2000/svg" width="499" height="498" viewBox="0 0 499 498" fill="none">
-                              <g filter="url(#filter0_f_1192_10582)">
-                                <path d="M70 301.905L224.53 70L428.409 427.65L172.976 427.649L70 301.905Z" fill="#595959" fill-opacity="0.15"/>
-                              </g>
-                              <defs>
-                                <filter id="filter0_f_1192_10582" x="0" y="0" width="498.409" height="497.65" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
-                                  <feFlood flood-opacity="0" result="BackgroundImageFix"/>
-                                  <feBlend mode="normal" in="SourceGraphic" in2="BackgroundImageFix" result="shape"/>
-                                  <feGaussianBlur stdDeviation="35" result="effect1_foregroundBlur_1192_10582"/>
-                                </filter>
-                              </defs>
-                            </svg>
+                            <div class="sticker-shadow__shape">
+                                <img src="asset/sticky-note/shadow.svg" alt="" width="410.621" height="544.642" decoding="async">
+                            </div>
                         </div>
-                        <img data-src="https://cdn.jsdelivr.net/gh/Aaditxn13/Portfolio---2026@070103a24eed226e60226dc6c6e9841e851bc65a/asset/sticky-note.png" alt="Sticky Note" class="sticker-image" width="307" height="307" decoding="async" fetchpriority="low">
+                        <div class="sticker-paper">
+                            <div class="sticker-paper__note">
+                                <p class="sticker-paper__title">MORE TO COME</p>
+                                <img class="sticker-paper__rule" style="--rule-x: 9.49; --rule-y: 101.04" src="asset/sticky-note/rule-line.svg" alt="" width="236.265" height="0.489342">
+                                <img class="sticker-paper__rule" style="--rule-x: 9.72; --rule-y: 132.52" src="asset/sticky-note/rule-line.svg" alt="" width="236.265" height="0.489342">
+                                <img class="sticker-paper__rule" style="--rule-x: 9.72; --rule-y: 164" src="asset/sticky-note/rule-line.svg" alt="" width="236.265" height="0.489342">
+                                <img class="sticker-paper__rule" style="--rule-x: 9.03; --rule-y: 198.4" src="asset/sticky-note/rule-line.svg" alt="" width="236.265" height="0.489342">
+                                <ul class="sticker-paper__list">
+                                    <li><span class="sticker-paper__strike">- Portfolio 2.0</span></li>
+                                    <li>- Side Project <span class="sticker-paper__wip">WIP</span></li>
+                                    <li>- Run 10k</li>
+                                    <li>- Travel the world</li>
+                                    <li>- more &amp; more.......</li>
+                                </ul>
+                            </div>
+                        </div>
                     </div>
 
                     <h2 class="footer-cta-title" id="footer-heading">amaze amaze amaze?<br>let’s catchup soon</h2>
-                    <p class="footer-cta-subtitle">Drop me a ‘Hi’ and I’ll get back</p>
                 </section>
 
                 <div class="footer-meta">
                     <div class="footer-meta-socials">
+                        <!-- TODO: replace the book-a-call href with your Calendly link -->
+                        <a href="https://calendly.com/your-link" class="footer-meta-social" aria-label="Book a call (opens in a new tab)" target="_blank" rel="noopener noreferrer">
+                            <svg viewBox="0 0 32 32" width="32" height="32" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                                <rect x="1.33" y="1.33" width="29.33" height="29.33" rx="8" fill="#726653"/>
+                                <rect x="8.5" y="9.5" width="15" height="13.5" rx="2.5" stroke="#ffffff" stroke-width="2"/>
+                                <path d="M8.5 14h15M12.5 7.5v3.5M19.5 7.5v3.5" stroke="#ffffff" stroke-width="2" stroke-linecap="round"/>
+                            </svg>
+                        </a>
                         <a href="https://www.linkedin.com/in/adityasad/" class="footer-meta-social" aria-label="LinkedIn (opens in a new tab)" target="_blank" rel="noopener noreferrer">
                             <img src="https://cdn.jsdelivr.net/gh/Aaditxn13/Portfolio---2026@070103a24eed226e60226dc6c6e9841e851bc65a/asset/social-linkedin.svg" alt="" width="32" height="32">
-                        </a>
-                        <a href="https://www.instagram.com/aaadit.yaa/" class="footer-meta-social" aria-label="Instagram (opens in a new tab)" target="_blank" rel="noopener noreferrer">
-                            <img src="https://cdn.jsdelivr.net/gh/Aaditxn13/Portfolio---2026@070103a24eed226e60226dc6c6e9841e851bc65a/asset/social-instagram.svg" alt="" width="32" height="32">
                         </a>
                         <a href="https://x.com/aaadit_s" class="footer-meta-social" aria-label="X (opens in a new tab)" target="_blank" rel="noopener noreferrer">
                             <img src="https://cdn.jsdelivr.net/gh/Aaditxn13/Portfolio---2026@070103a24eed226e60226dc6c6e9841e851bc65a/asset/social-x.svg" alt="" width="32" height="32">
@@ -747,6 +760,162 @@ footerMounts.forEach(mount => {
     `;
     window.PortfolioLazyLoad?.scan(mount);
 });
+
+// Footer sticky note: Schoolbell for the handwriting, and a scroll-held
+// sequence. When the page reaches the note it eases to a stop; the visitor's
+// scrolling then strikes off "Portfolio 2.0" and writes "WIP" beside "Side
+// Project", and only after that does the page scroll on. Scrolling back up
+// plays it in reverse before the page moves up. Needs the smooth-scroll
+// library (window.lenis); without it the sequence simply follows the scroll.
+(function initStickyNoteScroll() {
+    const stack = document.querySelector('.footer-sticker-stack');
+    if (!stack) return;
+
+    if (!document.querySelector('link[data-font="schoolbell"]')) {
+        const link = document.createElement('link');
+        link.rel = 'stylesheet';
+        link.href = 'https://fonts.googleapis.com/css2?family=Schoolbell&display=swap';
+        link.dataset.font = 'schoolbell';
+        document.head.appendChild(link);
+    }
+
+    const note = stack.querySelector('.sticker-paper');
+    const clamp01 = (v) => Math.min(1, Math.max(0, v));
+    const SEQUENCE_PX = 700;   // scroll distance the whole sequence takes
+    const HOLD_AT = 0.32;      // note's top sits at this fraction of the viewport
+    const SETTLE_LERP = 0.1;
+
+    let progress = 0;          // 0 → 1 over strike, then WIP
+    let shown = 0;             // eased copy of progress that drives the visuals
+
+    // Pen sounds (asset/scroll-sound.js): a swoosh as the strike is drawn and
+    // three short strokes as "WIP" is written; played again, softer, when the
+    // sequence is scrolled back.
+    const STRIKE_AT = 0.04;
+    const WIP_AT = 0.58;
+    let lastShown = 0;
+    function penSounds() {
+        const sound = window.PortfolioSound;
+        if (!sound || !sound.pen) return;
+        const crossed = (t) => (lastShown < t && shown >= t) || (lastShown > t && shown <= t);
+        const forward = shown > lastShown;
+        if (crossed(STRIKE_AT)) sound.pen({ volume: forward ? 0.45 : 0.25, duration: 0.5 });
+        if (crossed(WIP_AT)) sound.pen({ volume: forward ? 0.35 : 0.2, duration: 0.14, strokes: 3, gap: 0.06 });
+        lastShown = shown;
+    }
+
+    function render() {
+        stack.style.setProperty('--strike', clamp01(shown / 0.45).toFixed(3));
+        stack.style.setProperty('--wip', clamp01((shown - 0.55) / 0.4).toFixed(3));
+    }
+
+    // Visuals ease toward the target progress.
+    (function loop() {
+        if (Math.abs(progress - shown) > 0.0005) {
+            shown += (progress - shown) * 0.18;
+            render();
+            penSounds();
+        }
+        requestAnimationFrame(loop);
+    })();
+
+    function startSequence() {
+        const lenis = window.lenis;
+
+        // Fallback: follow the scroll position, no hold.
+        if (!lenis) {
+            const follow = () => {
+                const r = note.getBoundingClientRect();
+                const vh = window.innerHeight;
+                const maxScroll = document.documentElement.scrollHeight - vh;
+                const topAtEnd = r.top - Math.max(0, maxScroll - window.scrollY);
+                const start = vh * 0.85;
+                const end = Math.min(start - 1, Math.max(topAtEnd, vh * 0.15));
+                progress = clamp01((start - r.top) / (start - end));
+            };
+            window.addEventListener('scroll', follow, { passive: true });
+            follow();
+            return;
+        }
+
+        // Where the page holds: the note's top at HOLD_AT of the viewport,
+        // or as far as the page can scroll if that's sooner.
+        function holdY() {
+            const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
+            const want = window.scrollY + note.getBoundingClientRect().top - window.innerHeight * HOLD_AT;
+            return Math.max(0, Math.min(maxScroll - 1, want));
+        }
+
+        let mode = 'free';      // 'free' | 'settling' | 'held'
+        let target = 0;
+
+        function settle() {
+            if (lenis.targetScroll !== target) lenis.scrollTo(target, { lerp: SETTLE_LERP });
+        }
+
+        lenis.on('scroll', () => {
+            if (mode === 'settling') {
+                settle();
+                if (Math.abs(lenis.animatedScroll - target) < 1) {
+                    mode = 'held';
+                    lenis.stop();
+                }
+                return;
+            }
+            if (mode !== 'free') return;
+            const y = holdY();
+            const from = lenis.animatedScroll;
+            const to = lenis.targetScroll;
+            const goingDown = from < y - 1 && to >= y;
+            const goingUp = from > y + 1 && to <= y;
+            // Hold on the way down only if there's something left to play,
+            // and on the way up only if there's something to unplay.
+            if ((goingDown && progress < 1) || (goingUp && progress > 0)) {
+                target = y;
+                mode = 'settling';
+                settle();
+            }
+        });
+
+        function release() {
+            mode = 'free';
+            lenis.start();
+        }
+
+        function drive(delta) {
+            if (mode === 'settling') { settle(); return; }
+            if (mode !== 'held') return;
+            const next = progress + delta / SEQUENCE_PX;
+            if (next > 1 && delta > 0 && progress >= 1) return release();
+            if (next < 0 && delta < 0 && progress <= 0) return release();
+            progress = clamp01(next);
+        }
+
+        window.addEventListener('wheel', (e) => {
+            const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? window.innerHeight : 1;
+            drive(e.deltaY * unit);
+        }, { passive: true });
+
+        let touchY = null;
+        window.addEventListener('touchstart', (e) => { touchY = e.touches[0].clientY; }, { passive: true });
+        window.addEventListener('touchmove', (e) => {
+            if (touchY === null) return;
+            const y = e.touches[0].clientY;
+            drive((touchY - y) * 1.5);
+            touchY = y;
+        }, { passive: true });
+        window.addEventListener('touchend', () => { touchY = null; }, { passive: true });
+
+        window.addEventListener('keydown', (e) => {
+            const step = { ArrowDown: 80, ArrowUp: -80, PageDown: 400, PageUp: -400, ' ': e.shiftKey ? -400 : 400 }[e.key];
+            if (step) drive(step);
+        });
+    }
+
+    // Lenis is created by a deferred script that runs after this one.
+    if (document.readyState === 'complete') startSequence();
+    else window.addEventListener('load', startSequence, { once: true });
+})();
 
 (function initFooterGrassSceneMotion() {
     const scenes = Array.from(document.querySelectorAll('[data-footer-grass-scene]'));
@@ -2436,7 +2605,7 @@ function initBeyondPixelsGallery() {
     const foldsContent = [topContainer, centerContainer, bottomContainer];
 
     let yPos = 0;
-    const scrollSpeed = 1.05;
+    const scrollSpeed = 0; // no auto drift: the gallery only moves with user scroll
     let tickerInView = true;
     let tickerRaf = 0;
 
@@ -2464,17 +2633,73 @@ function initBeyondPixelsGallery() {
         while (yPos <= -loopSpan) {
             yPos += loopSpan;
         }
+        while (yPos > 0) {
+            yPos -= loopSpan;
+        }
     };
+
+    // Dial "tick" sound: each image that passes plays the shared thud
+    // (asset/scroll-sound.js).
+    const playDialTick = () => window.PortfolioSound?.thud();
+
+    // The section pins while the user scrolls through the images: page
+    // scroll inside the pinned range maps to gallery position, so every image
+    // passes before the page moves on (see .beyond-pinned in style.css).
+    const pinSection = document.getElementById('beyond');
+    const pinBlock = pinSection && pinSection.firstElementChild;
+    let pinTravel = 0;
+    let pinTop = 0;
+
+    const measurePin = () => {
+        if (!pinSection || !pinBlock) return;
+        const itemSpan = getItemSpan();
+        if (!itemSpan) return;
+        pinTravel = itemSpan * (images.length - 1);
+        const pinH = pinBlock.offsetHeight;
+        pinTop = Math.max(0, (window.innerHeight - pinH) / 2);
+        pinSection.style.setProperty('--beyond-pin-top', `${pinTop}px`);
+        pinSection.style.height = `${pinH + pinTravel}px`;
+        pinSection.classList.add('beyond-pinned');
+    };
+
+    const pinnedTarget = () => {
+        if (!pinTravel) return yPos;
+        const progress = Math.min(1, Math.max(0, (pinTop - pinSection.getBoundingClientRect().top) / pinTravel));
+        return -progress * pinTravel;
+    };
+
+    window.addEventListener('resize', measurePin);
+    window.addEventListener('load', measurePin);
+    // Images load lazily; re-measure once their height is known.
+    if ('ResizeObserver' in window && foldsContent[1]) new ResizeObserver(measurePin).observe(foldsContent[1]);
+
+    let scrollBoost = 0;
+    let lastItemIndex = null;
+    // Each fold eases toward yPos at its own rate, so the center leads and the
+    // top/bottom folds trail slightly (a soft stagger).
+    const FOLD_FOLLOW = [0.06, 0.14, 0.06];
+    const foldY = [0, 0, 0];
 
     const tick = () => {
         tickerRaf = 0;
         if (!tickerInView) return;
 
-        yPos -= scrollSpeed;
-        wrapLoop();
+        const prevY = yPos;
+        yPos = pinnedTarget();
+        scrollBoost = prevY - yPos;
 
-        foldsContent.forEach((content) => {
-            content.style.transform = `translate3d(0, ${yPos}px, 0)`;
+        const itemSpan = getItemSpan();
+        if (itemSpan) {
+            const index = Math.floor(-yPos / itemSpan);
+            if (lastItemIndex !== null && index !== lastItemIndex && Math.abs(scrollBoost) > 0.4) playDialTick();
+            lastItemIndex = index;
+        }
+
+        foldsContent.forEach((content, i) => {
+            // Base drift moves all folds together; only the scroll boost lags.
+            foldY[i] -= scrollSpeed;
+            foldY[i] += (yPos - foldY[i]) * FOLD_FOLLOW[i];
+            content.style.transform = `translate3d(0, ${foldY[i]}px, 0)`;
         });
 
         tickerRaf = requestAnimationFrame(tick);
@@ -2504,6 +2729,7 @@ function initBeyondPixelsGallery() {
 
     // Delay start so layout has settled before we start measuring item height.
     setTimeout(() => {
+        measurePin();
         if (!tickerRaf && tickerInView) tickerRaf = requestAnimationFrame(tick);
     }, 500);
 }
@@ -2572,6 +2798,8 @@ function initHeroHeadlineMaskReveal() {
     const lines = document.querySelectorAll('.hero-v2__headline-line');
     if (!lines.length) return;
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    // asset/hero-intro.js already revealed the headline.
+    if (document.documentElement.classList.contains('hero-intro-played')) return;
 
     const yTravel = 30 * 0.58; /* y_travel_multiplier */
     const duration = (760 * 0.72) / 1000; /* enter.duration_ms * speed_multiplier */

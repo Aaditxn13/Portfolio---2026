@@ -632,7 +632,7 @@ body.night-mode .portfolio-loader {
 }
 
 body.night-mode .portfolio-loader__grid {
-    background-image: radial-gradient(circle, rgba(255, 255, 255, 0.06) 1px, transparent 1px);
+    background-image: radial-gradient(circle, rgba(255, 255, 255, 0.1) 1px, transparent 1px);
 }
 
 .portfolio-loader__stage {
@@ -1592,30 +1592,42 @@ body.night-mode .hero-v2__dappled-canvas {
     opacity: 0.85;
 }
 
-body.night-mode .hero-v2__dappled {
-    top: -18vh;
-    right: -24vw;
-    width: min(145vw, 2060px);
+/* The tree keeps the same size and position in both themes; only the moon
+   glow (::before) and canvas opacity change in dark mode. */
+
+/* Dark-mode moonlight: a layer of its own over the whole hero (not tied to
+   the tree canvas). A soft source at the top right, a wide diagonal beam
+   falling toward the bottom left, and a faint wash over the rest. Stacks just
+   under the tree (z 80) so the leaves read as silhouettes against it. */
+.hero-v2__moonlight {
+    display: none;
 }
 
-body.night-mode .hero-v2__dappled::before {
-    content: '';
+body.night-mode .hero-v2__moonlight {
+    display: block;
     position: absolute;
-    top: -22vh;
-    right: -18vw;
-    width: min(150vw, 2200px);
-    height: min(128vh, 1180px);
-    background:
-        radial-gradient(ellipse at 63% 20%,
-            rgba(239, 235, 218, 0.24) 0%,
-            rgba(239, 235, 218, 0.16) 24%,
-            rgba(239, 235, 218, 0.08) 50%,
-            rgba(239, 235, 218, 0.025) 72%,
-            transparent 92%);
-    filter: blur(58px);
-    opacity: 0.86;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: max(100vh, calc(var(--hero-v2-frame-h, 776px) * var(--grid-scale, 1) + 120px));
     pointer-events: none;
-    z-index: -1;
+    z-index: 79;
+    background:
+        /* source glow */
+        radial-gradient(ellipse 55% 45% at 88% 4%,
+            rgba(239, 235, 218, 0.22) 0%,
+            rgba(239, 235, 218, 0.12) 35%,
+            rgba(239, 235, 218, 0.04) 65%,
+            transparent 85%),
+        /* beam toward the bottom left */
+        linear-gradient(222deg,
+            rgba(239, 235, 218, 0.10) 0%,
+            rgba(239, 235, 218, 0.05) 35%,
+            rgba(239, 235, 218, 0.015) 65%,
+            transparent 90%);
+    /* fade out at the bottom so it hands off to the page */
+    -webkit-mask-image: linear-gradient(to bottom, #000 70%, transparent 100%);
+            mask-image: linear-gradient(to bottom, #000 70%, transparent 100%);
 }
 
 /* Falling leaves — DOM <div> particles authored by asset/leaf-fall.js. SVGs
@@ -2688,44 +2700,150 @@ body.night-mode .hero-cta {
     padding-top: clamp(220px, 22vw, 278px);
 }
 
+/* Footer sticky note — Figma Portfolio-26, node 785:10114 (built in code).
+   Everything is sized in --u (one design px), so the whole note scales from a
+   single value: --note-w (the note's 307px design box). */
 .footer-sticker-stack {
+    --note-w: clamp(220px, 22vw, 307px);
+    --strike: 0;
+    --wip: 0;
     position: absolute;
     top: -71px;
-    left: 287px;
-    width: clamp(220px, 22vw, 307px);
+    left: 264px;
+    width: var(--note-w);
     aspect-ratio: 1;
-    transform: translateX(-7%) rotate(-10deg);
+    --u: calc(var(--note-w) / 307);
     cursor: none;
     perspective: 1000px;
 }
 
+/* Cast shadow on the surface (SVG asset from the design). */
 .sticker-shadow {
     position: absolute;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;
+    left: calc(24.6 * var(--u));
+    top: calc(34.23 * var(--u));
+    width: calc(468.1 * var(--u));
+    height: calc(483.65 * var(--u));
+    display: flex;
+    align-items: center;
+    justify-content: center;
     z-index: 0;
+    pointer-events: none;
     transition: all 0.5s cubic-bezier(0.23, 1, 0.32, 1);
 }
 
-.sticker-shadow svg {
-    width: 100%;
-    height: 100%;
+.sticker-shadow__shape {
+    position: relative;
+    flex: none;
+    width: calc(270.62 * var(--u));
+    height: calc(404.64 * var(--u));
+    rotate: -40.29deg;
+}
+
+.sticker-shadow__shape img {
+    position: absolute;
+    inset: -17.3% -25.87%;
+    width: calc(100% + 2 * 25.87%);
+    height: calc(100% + 2 * 17.3%);
+    max-width: none;
     display: block;
 }
 
-.sticker-image {
+/* The note itself (hover target, same lift as before). */
+.sticker-paper {
     position: relative;
     z-index: 1;
     width: 100%;
-    height: auto;
-    display: block;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
     transform-origin: top left;
     transition: all 0.5s cubic-bezier(0.23, 1, 0.32, 1);
 }
 
-.footer-sticker-stack:hover .sticker-image {
+.sticker-paper__note {
+    position: relative;
+    flex: none;
+    width: calc(255.08 * var(--u));
+    height: calc(255.08 * var(--u));
+    rotate: -13.34deg;
+    border-radius: calc(7.57 * var(--u));
+    background: #f4d787;
+}
+
+.sticker-paper__title {
+    position: absolute;
+    left: calc(74.28 * var(--u));
+    top: calc(28.87 * var(--u));
+    translate: -50% 0;
+    margin: 0;
+    font-family: ui-rounded, 'SF Pro Rounded', system-ui, -apple-system, sans-serif;
+    font-size: calc(15.66 * var(--u));
+    font-weight: 700;
+    line-height: 1.24;
+    color: #e7bc48;
+    white-space: nowrap;
+}
+
+.sticker-paper__rule {
+    position: absolute;
+    left: calc(var(--rule-x) * var(--u));
+    top: calc((var(--rule-y) - 0.49) * var(--u));
+    width: calc(236.27 * var(--u));
+    height: calc(0.49 * var(--u));
+    max-width: none;
+    display: block;
+}
+
+.sticker-paper__list {
+    position: absolute;
+    left: calc(15.4 * var(--u));
+    top: calc(70.64 * var(--u));
+    width: calc(232.33 * var(--u));
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-family: 'Schoolbell', 'Comic Sans MS', cursive;
+    font-size: calc(23.49 * var(--u));
+    line-height: 1.24;
+    color: #2473e9;
+    white-space: nowrap;
+}
+
+.sticker-paper__list li + li {
+    margin-top: 0.0833em; /* 1.957 design px */
+}
+
+/* "Portfolio 2.0" — a pen stroke drawn across as the page scrolls. */
+.sticker-paper__strike {
+    position: relative;
+    display: inline-block;
+}
+
+.sticker-paper__strike::after {
+    content: '';
+    position: absolute;
+    left: -0.04em;
+    right: -0.08em;
+    top: 54%;
+    height: 0.075em;
+    border-radius: 1em;
+    background: currentColor;
+    transform-origin: left center;
+    transform: rotate(-1.5deg) scaleX(var(--strike));
+}
+
+/* "WIP" — written in beside "Side Project" after the strike. */
+.sticker-paper__wip {
+    display: inline-block;
+    margin-left: 0.15em;
+    rotate: -6deg;
+    opacity: min(1, calc(var(--wip) * 3));
+    clip-path: inset(-20% calc((1 - var(--wip)) * 100%) -20% -5%);
+}
+
+.footer-sticker-stack:hover .sticker-paper {
     transform: translate(-3px, -8px) rotateX(12deg) rotateY(-8deg) scale(1.03);
 }
 
@@ -2733,6 +2851,13 @@ body.night-mode .hero-cta {
     transform: translate(18px, 22px) scale(1.02);
     opacity: 0.6;
     filter: blur(8px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .footer-sticker-stack {
+        --strike: 1 !important;
+        --wip: 1 !important;
+    }
 }
 
 .footer-cta-title {
@@ -3975,7 +4100,7 @@ body.night-mode .play-editor-selection__scale-handle {
 
 body.night-mode .play-grid {
     background-image:
-        radial-gradient(circle, rgba(255, 255, 255, 0.06) 1px, transparent 1px),
+        radial-gradient(circle, rgba(255, 255, 255, 0.1) 1px, transparent 1px),
         url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='90' height='90' shape-rendering='crispEdges'><path d='M0 .5H90M.5 0V90' fill='none' stroke='%23c1c1a5' stroke-opacity='.28' stroke-width='1' stroke-dasharray='3 3'/></svg>");
 }
 
@@ -4947,7 +5072,7 @@ body.night-mode {
     --text-primary: #e8e8e8;
     --text-muted: #a8a8a8;
     background-color: var(--bg-color);
-    background-image: radial-gradient(circle, rgba(255, 255, 255, 0.06) 1px, transparent 1px);
+    background-image: radial-gradient(circle, rgba(255, 255, 255, 0.1) 1px, transparent 1px);
     background-size: calc(var(--grid-unit) * var(--grid-scale)) calc(var(--grid-unit) * var(--grid-scale));
     background-position:
         calc((100vw - 1440px * var(--grid-scale)) / 2 + var(--hero-anchor-x) * var(--grid-scale))
@@ -5213,8 +5338,7 @@ body.night-mode .about-visual {
     }
 
     .footer-sticker-stack {
-        width: clamp(220px, 27vw, 280px);
-        transform: translateX(-4%) rotate(-9deg);
+        --note-w: clamp(220px, 27vw, 280px);
     }
 
     .footer-meta {
@@ -7356,11 +7480,10 @@ body.night-mode .cs-cta:hover { background: #fff; }
     }
 
     .footer-sticker-stack {
+        --note-w: min(calc(100vw - 32px), 280px);
         position: relative;
         top: auto;
         left: auto;
-        width: min(100%, 280px);
-        transform: rotate(-8deg);
     }
 
     .footer-cta-title {
@@ -11430,4 +11553,156 @@ html[data-case-study-id] .cs-eyebrow-heading .cs-h3 {
         line-height: 1.22;
         letter-spacing: -0.02em;
     }
+}
+
+/* ===== Work carousel (iteration 1): pinned section, vertical scroll drives the
+   card track right → left, then the page continues to the next section. ===== */
+.projects-section.work-carousel-section {
+    position: relative;
+    padding: 0;
+    /* height is set by asset/work-carousel.js to 100vh + horizontal travel */
+}
+
+.work-carousel-section > .container {
+    /* content-height pin; top is set by asset/work-carousel.js so the block
+       sits vertically centered while pinned without padding the section */
+    position: sticky;
+    top: var(--work-pin-top, 0px);
+    overflow: hidden;
+    padding-top: clamp(24px, 3vw, 40px);
+    padding-bottom: clamp(24px, 3vw, 40px);
+}
+
+/* Full-bleed so the WebGL canvas (inset: 0 of #work-wall) spans the whole
+   viewport and card planes aren't clipped at the content column edges. */
+.projects-wrapper .work-container.bento-grid.is-carousel {
+    display: block;
+    overflow: visible;
+    width: 100vw;
+    margin-left: calc(50% - 50vw);
+}
+
+.is-carousel .work-track {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    gap: clamp(20px, 2.5vw, 36px);
+    /* aligned with the section title by asset/work-carousel.js */
+    padding-left: var(--work-track-inset, var(--surface-padding));
+    padding-right: var(--work-track-inset, var(--surface-padding));
+    width: max-content;
+    will-change: transform;
+}
+
+#work-wall.is-carousel .work-card {
+    flex: 0 0 auto;
+    grid-column: auto;
+    grid-row: auto;
+    /* 4:3, as large as the viewport allows (width-bound or height-bound) */
+    --work-card-w: clamp(320px, min(50vw, 80vh), 880px);
+    width: var(--work-card-w) !important;
+    height: calc(var(--work-card-w) * 0.75) !important;
+    max-height: none;
+    aspect-ratio: auto;
+}
+
+/* overlay mockups were capped for the old bento sizes; let them scale with the card */
+#work-wall.is-carousel .home-card-overlay-image,
+#work-wall.is-carousel .home-card-edit-image {
+    width: 72%;
+}
+
+#work-wall.is-carousel .work-card__center-image {
+    width: 54%;
+}
+
+@media (max-width: 768px) {
+    #work-wall.is-carousel .work-card {
+        width: 88vw !important;
+        height: 102vw !important;
+        max-height: 70vh;
+    }
+}
+
+/* Hide the page scrollbar; scrolling still works (wheel, touch, keys). */
+html {
+    scrollbar-width: none;
+}
+
+html::-webkit-scrollbar,
+body::-webkit-scrollbar {
+    display: none;
+}
+
+/* Lenis (asset/lazy-scroll.js) owns the easing, so turn off CSS smooth scroll. */
+html.lenis,
+html.lenis body {
+    height: auto;
+}
+
+html.lenis {
+    scroll-behavior: auto !important;
+}
+
+.lenis.lenis-stopped {
+    overflow: hidden;
+}
+
+/* Beyond the pixels: pinned while page scroll drives the image gallery
+   (height + --beyond-pin-top set by initBeyondPixelsGallery in script.js). */
+.projects-section.beyond-pinned {
+    padding-top: 0;
+    padding-bottom: 0;
+    /* Breathing room after the work carousel. */
+    margin-top: clamp(64px, 9vw, 140px);
+}
+
+.projects-section.beyond-pinned > .container {
+    position: sticky;
+    top: var(--beyond-pin-top, 0px);
+    padding-top: clamp(24px, 3vw, 40px);
+    padding-bottom: clamp(24px, 3vw, 40px);
+}
+
+/* ===== Home intro (asset/hero-intro.js) =====================================
+   html.hero-intro is set in <head> before first paint; it hides the hero
+   pieces the intro builds up. Once the morph starts, each animation's
+   fill: backwards holds its own starting state. */
+html.hero-intro {
+    overflow: hidden;
+}
+
+html.hero-intro [data-site-header],
+html.hero-intro .hero-v2__dappled,
+html.hero-intro .hero-v2__moonlight,
+html.hero-intro .hero-v2__tag,
+html.hero-intro .hero-v2__headline,
+html.hero-intro .hero-v2__sticker,
+html.hero-intro .hero-v2__credit,
+html.hero-intro .hero-v2__stamp,
+html.hero-intro .hero-v2__corner,
+html.hero-intro main > section:not(.hero-v2) {
+    opacity: 0;
+}
+
+html.hero-intro .hero-v2__line--h1,
+html.hero-intro .hero-v2__line--h2,
+html.hero-intro .hero-v2__line--h3,
+html.hero-intro .hero-v2__line--h4 {
+    scale: 0 1;
+}
+
+html.hero-intro .hero-v2__line--v1,
+html.hero-intro .hero-v2__line--v2,
+html.hero-intro .hero-v2__line--v3,
+html.hero-intro .hero-v2__line--v4 {
+    scale: 1 0;
+}
+
+/* Colour pixels flicker on at the end. Rulers, corners and the panel are
+   shown as the loader's miniature grid via inline styles set by the script;
+   the headline copy stays hidden while the panel is still a pixel. */
+html.hero-intro .hero-v2__pixel,
+html.hero-intro .hero-v2__headline-line {
+    opacity: 0;
 }
