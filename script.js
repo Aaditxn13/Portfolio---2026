@@ -669,12 +669,12 @@ footerMounts.forEach(mount => {
                 <section class="footer-cta-shell" aria-labelledby="footer-heading">
                     <!-- Sticky note (Figma: Portfolio-26, node 785:10114). Built in code;
                          only the cast shadow and the ruled line are SVG assets.
-                         initStickyNoteScroll() strikes "Portfolio 2.0" and writes
-                         "WIP" beside "Side Project" as the page scrolls. -->
+                         initStickyNoteScroll() strikes off "Portfolio 2.0" as the
+                         page scrolls. -->
                     <div class="footer-sticker-stack" aria-hidden="true">
                         <div class="sticker-shadow">
                             <div class="sticker-shadow__shape">
-                                <img src="asset/sticky-note/shadow.svg" alt="" width="410.621" height="544.642" decoding="async">
+                                <img src="asset/sticky-note/shadow.svg?v=2" alt="" width="410.621" height="544.642" decoding="async">
                             </div>
                         </div>
                         <div class="sticker-paper">
@@ -686,7 +686,7 @@ footerMounts.forEach(mount => {
                                 <img class="sticker-paper__rule" style="--rule-x: 9.03; --rule-y: 198.4" src="asset/sticky-note/rule-line.svg" alt="" width="236.265" height="0.489342">
                                 <ul class="sticker-paper__list">
                                     <li><span class="sticker-paper__strike">- Portfolio 2.0</span></li>
-                                    <li>- Side Project <span class="sticker-paper__wip">WIP</span></li>
+                                    <li>- Side Project</li>
                                     <li>- Run 10k</li>
                                     <li>- Travel the world</li>
                                     <li>- more &amp; more.......</li>
@@ -761,53 +761,41 @@ footerMounts.forEach(mount => {
     window.PortfolioLazyLoad?.scan(mount);
 });
 
-// Footer sticky note: Schoolbell for the handwriting, and a scroll-held
+// Footer sticky note (handwriting in Lazy Dog, see style.css): a scroll-held
 // sequence. When the page reaches the note it eases to a stop; the visitor's
-// scrolling then strikes off "Portfolio 2.0" and writes "WIP" beside "Side
-// Project", and only after that does the page scroll on. Scrolling back up
+// scrolling strikes off "Portfolio 2.0", and only after that does the page
+// scroll on. Scrolling back up
 // plays it in reverse before the page moves up. Needs the smooth-scroll
 // library (window.lenis); without it the sequence simply follows the scroll.
 (function initStickyNoteScroll() {
     const stack = document.querySelector('.footer-sticker-stack');
     if (!stack) return;
 
-    if (!document.querySelector('link[data-font="schoolbell"]')) {
-        const link = document.createElement('link');
-        link.rel = 'stylesheet';
-        link.href = 'https://fonts.googleapis.com/css2?family=Schoolbell&display=swap';
-        link.dataset.font = 'schoolbell';
-        document.head.appendChild(link);
-    }
-
     const note = stack.querySelector('.sticker-paper');
     const clamp01 = (v) => Math.min(1, Math.max(0, v));
-    const SEQUENCE_PX = 700;   // scroll distance the whole sequence takes
+    const SEQUENCE_PX = 450;   // scroll distance the strike takes
     const HOLD_AT = 0.32;      // note's top sits at this fraction of the viewport
     const SETTLE_LERP = 0.1;
 
-    let progress = 0;          // 0 → 1 over strike, then WIP
+    let progress = 0;          // 0 → 1: the strike across "Portfolio 2.0"
     let shown = 0;             // eased copy of progress that drives the visuals
 
-    // Pen sounds (asset/scroll-sound.js): a swoosh as the strike is drawn and
-    // three short strokes as "WIP" is written; played again, softer, when the
-    // sequence is scrolled back.
-    const STRIKE_AT = 0.04;
-    const WIP_AT = 0.58;
+    // Pen sound (asset/scroll-sound.js): a swoosh as the strike starts to be
+    // drawn; played again, softer, when it is scrolled back.
+    const SWOOSH_AT = 0.03;
     let lastShown = 0;
     function penSounds() {
         const sound = window.PortfolioSound;
         if (!sound || !sound.pen) return;
-        const crossed = (t) => (lastShown < t && shown >= t) || (lastShown > t && shown <= t);
-        const forward = shown > lastShown;
-        if (crossed(STRIKE_AT)) sound.pen({ volume: forward ? 0.45 : 0.25, duration: 0.5 });
-        if (crossed(WIP_AT)) sound.pen({ volume: forward ? 0.35 : 0.2, duration: 0.14, strokes: 3, gap: 0.06 });
+        const crossed = (lastShown < SWOOSH_AT && shown >= SWOOSH_AT) || (lastShown > SWOOSH_AT && shown <= SWOOSH_AT);
+        if (crossed) sound.pen({ volume: shown > lastShown ? 1.3 : 0.7, duration: 0.5 });
         lastShown = shown;
     }
 
     function render() {
-        stack.style.setProperty('--strike', clamp01(shown / 0.45).toFixed(3));
-        stack.style.setProperty('--wip', clamp01((shown - 0.55) / 0.4).toFixed(3));
+        stack.style.setProperty('--strike', shown.toFixed(3));
     }
+    render();
 
     // Visuals ease toward the target progress.
     (function loop() {
@@ -2640,7 +2628,7 @@ function initBeyondPixelsGallery() {
 
     // Dial "tick" sound: each image that passes plays the shared thud
     // (asset/scroll-sound.js).
-    const playDialTick = () => window.PortfolioSound?.thud();
+    const playDialTick = () => window.PortfolioSound?.thud({ volume: 2.4 });
 
     // The section pins while the user scrolls through the images: page
     // scroll inside the pinned range maps to gallery position, so every image
@@ -4205,4 +4193,22 @@ scheduleDeferredHeroEffects();
         syncEditorInputs();
         updateEditorSelectionFrame();
     }
+})();
+
+// Progressive blur along the bottom edge of the viewport: content softens as
+// it scrolls in underneath, like it's resolving on the way in. It fades out as
+// soon as the footer starts to come into view, so the footer stays clean.
+(function initBottomEdgeBlur() {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const edge = document.createElement('div');
+    edge.className = 'edge-blur';
+    edge.setAttribute('aria-hidden', 'true');
+    for (let i = 0; i < 4; i++) edge.appendChild(document.createElement('span'));
+    document.body.appendChild(edge);
+
+    const footer = document.querySelector('.site-footer');
+    if (!footer || !('IntersectionObserver' in window)) return;
+    new IntersectionObserver(([entry]) => {
+        edge.classList.toggle('is-hidden', entry.isIntersecting);
+    }).observe(footer);
 })();

@@ -25,7 +25,7 @@
 }
 
 :root {
-    --bg-color: #fcfbf9;
+    --bg-color: #fefefc;
     --bg-light: #fff;
     --bg-light2: #fbf9fa;
     --bg-night: #150F1E;
@@ -913,7 +913,7 @@ html.cs-incoming body.cs-page > :not(#portfolio-loader) {
     pointer-events: none;
     background:
         radial-gradient(circle at 50% 36%, rgba(255, 255, 255, 0.18), rgba(255, 255, 255, 0) 44%),
-        var(--cs-entry-veil-bg, #fcfbf9);
+        var(--cs-entry-veil-bg, #fefefc);
     opacity: 1;
     will-change: opacity;
 }
@@ -2690,7 +2690,7 @@ body.night-mode .hero-cta {
     height: clamp(72px, 10vw, 128px);
     z-index: 60;
     pointer-events: none;
-    background: linear-gradient(to bottom, rgba(252, 251, 249, 0.94), rgba(252, 251, 249, 0));
+    background: linear-gradient(to bottom, rgba(254, 254, 252, 0.94), rgba(254, 254, 252, 0));
 }
 
 .footer-cta-shell {
@@ -2706,7 +2706,6 @@ body.night-mode .hero-cta {
 .footer-sticker-stack {
     --note-w: clamp(220px, 22vw, 307px);
     --strike: 0;
-    --wip: 0;
     position: absolute;
     top: -71px;
     left: 264px;
@@ -2804,16 +2803,15 @@ body.night-mode .hero-cta {
     margin: 0;
     padding: 0;
     list-style: none;
-    font-family: 'Schoolbell', 'Comic Sans MS', cursive;
-    font-size: calc(23.49 * var(--u));
-    line-height: 1.24;
+    font-family: 'Lazy Dog', 'Comic Sans MS', cursive;
+    font-size: calc(29 * var(--u));
+    /* Line pitch stays at the design's 31.08px so each point sits on its
+       ruled line, whatever the font size. */
+    line-height: calc(31.08 * var(--u));
     color: #2473e9;
     white-space: nowrap;
 }
 
-.sticker-paper__list li + li {
-    margin-top: 0.0833em; /* 1.957 design px */
-}
 
 /* "Portfolio 2.0" — a pen stroke drawn across as the page scrolls. */
 .sticker-paper__strike {
@@ -2834,15 +2832,6 @@ body.night-mode .hero-cta {
     transform: rotate(-1.5deg) scaleX(var(--strike));
 }
 
-/* "WIP" — written in beside "Side Project" after the strike. */
-.sticker-paper__wip {
-    display: inline-block;
-    margin-left: 0.15em;
-    rotate: -6deg;
-    opacity: min(1, calc(var(--wip) * 3));
-    clip-path: inset(-20% calc((1 - var(--wip)) * 100%) -20% -5%);
-}
-
 .footer-sticker-stack:hover .sticker-paper {
     transform: translate(-3px, -8px) rotateX(12deg) rotateY(-8deg) scale(1.03);
 }
@@ -2856,7 +2845,6 @@ body.night-mode .hero-cta {
 @media (prefers-reduced-motion: reduce) {
     .footer-sticker-stack {
         --strike: 1 !important;
-        --wip: 1 !important;
     }
 }
 
@@ -2903,7 +2891,7 @@ body.night-mode .hero-cta {
     left: 0;
     right: 0;
     height: 60%;
-    background: linear-gradient(to bottom, #fcfbf9 0%, rgba(252, 251, 249, 0.95) 18%, rgba(252, 251, 249, 0.55) 50%, rgba(252, 251, 249, 0) 100%);
+    background: linear-gradient(to bottom, #fefefc 0%, rgba(254, 254, 252, 0.95) 18%, rgba(254, 254, 252, 0.55) 50%, rgba(254, 254, 252, 0) 100%);
     pointer-events: none;
     z-index: 3;
 }
@@ -5402,7 +5390,7 @@ body.night-mode .about-visual {
     left: 0;
     width: 100%;
     height: 100%;
-    background: rgba(252, 251, 249, 0);
+    background: rgba(254, 254, 252, 0);
     backdrop-filter: blur(0px);
     -webkit-backdrop-filter: blur(0px);
     transition: background 0.6s cubic-bezier(0.23, 1, 0.32, 1),
@@ -5412,7 +5400,7 @@ body.night-mode .about-visual {
 }
 
 .project-modal.active .modal-backdrop {
-    background: rgba(252, 251, 249, 0.3);
+    background: rgba(254, 254, 252, 0.3);
     backdrop-filter: blur(4px);
     -webkit-backdrop-filter: blur(4px);
 }
@@ -11705,4 +11693,83 @@ html.hero-intro .hero-v2__line--v4 {
 html.hero-intro .hero-v2__pixel,
 html.hero-intro .hero-v2__headline-line {
     opacity: 0;
+}
+
+/* Bottom-edge progressive blur (initBottomEdgeBlur in script.js). Stacked
+   backdrop blurs, each masked to a band, so the blur builds gently toward the
+   bottom edge. Fades out once the footer is in view. */
+.edge-blur {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 110px;
+    z-index: 90;
+    pointer-events: none;
+    transition: opacity 0.5s ease;
+}
+
+.edge-blur.is-hidden {
+    opacity: 0;
+}
+
+.edge-blur > span {
+    position: absolute;
+    inset: 0;
+}
+
+.edge-blur > span:nth-child(1) {
+    -webkit-backdrop-filter: blur(0.5px);
+            backdrop-filter: blur(0.5px);
+    -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 25%, #000 50%, transparent 75%);
+            mask-image: linear-gradient(to bottom, transparent 0%, #000 25%, #000 50%, transparent 75%);
+}
+
+.edge-blur > span:nth-child(2) {
+    -webkit-backdrop-filter: blur(1px);
+            backdrop-filter: blur(1px);
+    -webkit-mask-image: linear-gradient(to bottom, transparent 25%, #000 50%, #000 75%, transparent 100%);
+            mask-image: linear-gradient(to bottom, transparent 25%, #000 50%, #000 75%, transparent 100%);
+}
+
+.edge-blur > span:nth-child(3) {
+    -webkit-backdrop-filter: blur(2px);
+            backdrop-filter: blur(2px);
+    -webkit-mask-image: linear-gradient(to bottom, transparent 50%, #000 75%, #000 100%);
+            mask-image: linear-gradient(to bottom, transparent 50%, #000 75%, #000 100%);
+}
+
+.edge-blur > span:nth-child(4) {
+    -webkit-backdrop-filter: blur(4px);
+            backdrop-filter: blur(4px);
+    -webkit-mask-image: linear-gradient(to bottom, transparent 75%, #000 100%);
+            mask-image: linear-gradient(to bottom, transparent 75%, #000 100%);
+}
+
+html.hero-intro .edge-blur {
+    opacity: 0;
+}
+
+/* Phone mockups on the work cards share one size and placement in the
+   carousel, matching card 1: 44% of the card wide, starting ~12% from the top
+   and running off the bottom edge. The per-card x/y/scale from
+   content/home-project-cards.json were tuned for the old bento grid, so they
+   are ignored here. Card 3 (the neo logo) keeps its own placement. */
+#work-wall.is-carousel .card-1 .home-card-overlay-image,
+#work-wall.is-carousel .card-2 .home-card-overlay-image,
+#work-wall.is-carousel .card-4 .home-card-overlay-image {
+    top: 11.6%;
+    left: 50%;
+    width: 44%;
+    height: auto;
+    max-height: none;
+    object-fit: initial;
+    transform: translateX(-50%);
+}
+
+/* Card 4: same phone size, but anchored to the bottom so the cricket part of
+   the screen shows and the top runs off the card. */
+#work-wall.is-carousel .card-4 .home-card-overlay-image {
+    top: auto;
+    bottom: 5%;
 }
