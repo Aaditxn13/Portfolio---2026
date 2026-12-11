@@ -16,7 +16,7 @@
     <title>AS | Designer Portfolio</title>
     <link rel="canonical" href="https://adityaaa.com/">
     <link rel="icon" type="image/png" href="https://cdn.jsdelivr.net/gh/Aaditxn13/Portfolio---2026@070103a24eed226e60226dc6c6e9841e851bc65a/asset/favicon.png?v=blue-logo-1">
-    <link rel="preload" href="style.css?v=mlist-14" as="style">
+    <link rel="preload" href="style.css?v=mlist-17" as="style">
     <link rel="preload" href="script.js?v=mlist-2" as="script">
     <link rel="preload" href="https://cdn.jsdelivr.net/gh/Aaditxn13/Portfolio---2026@070103a24eed226e60226dc6c6e9841e851bc65a/asset/lazy_dog.ttf" as="font" type="font/ttf" crossorigin>
     <link rel="preload" href="https://cdn.jsdelivr.net/gh/Aaditxn13/Portfolio---2026@070103a24eed226e60226dc6c6e9841e851bc65a/asset/fonts/ExposureTrial-10.otf" as="font" type="font/otf" crossorigin>
@@ -35,7 +35,7 @@
             } catch (e) {}
         })();
     </script>
-    <link rel="stylesheet" href="style.css?v=mlist-14">
+    <link rel="stylesheet" href="style.css?v=mlist-17">
     <!-- Homepage: Bricolage only (serif/display load lazily via hero). Same
          opsz+wght axis as inner pages so nav links match exactly. -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -184,6 +184,20 @@
                         <feBlend in="mono" in2="guilloche" mode="multiply" result="etched"/>
                         <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="7" result="grain"/>
                         <feBlend in="etched" in2="grain" mode="soft-light"/>
+                    </filter>
+                    <!-- Colour look shown on hover / tap: bright, soft and slightly dreamy.
+                         1 tone: brighter, with gentle contrast (darks lifted a little)
+                         2 colour: richer colours
+                         3 glow: a soft haze blended over the photo (no sharpening) -->
+                    <filter id="hero-stamp-colour-filter" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+                        <feComponentTransfer in="SourceGraphic" result="tone">
+                            <feFuncR type="table" tableValues="0.05 0.18 0.34 0.50 0.66 0.80 0.91 0.98"/>
+                            <feFuncG type="table" tableValues="0.05 0.18 0.34 0.50 0.66 0.80 0.91 0.98"/>
+                            <feFuncB type="table" tableValues="0.05 0.18 0.34 0.50 0.66 0.80 0.91 0.98"/>
+                        </feComponentTransfer>
+                        <feColorMatrix in="tone" type="saturate" values="1.28" result="colour"/>
+                        <feGaussianBlur in="colour" stdDeviation="4" result="soft"/>
+                        <feComposite in="colour" in2="soft" operator="arithmetic" k1="0" k2="0.78" k3="0.24" k4="0"/>
                     </filter>
                 </svg>
             </div>
