@@ -16,7 +16,7 @@
     <title>AS | Designer Portfolio</title>
     <link rel="canonical" href="https://adityaaa.com/">
     <link rel="icon" type="image/png" href="https://cdn.jsdelivr.net/gh/Aaditxn13/Portfolio---2026@070103a24eed226e60226dc6c6e9841e851bc65a/asset/favicon.png?v=blue-logo-1">
-    <link rel="preload" href="style.css?v=mlist-12" as="style">
+    <link rel="preload" href="style.css?v=mlist-14" as="style">
     <link rel="preload" href="script.js?v=mlist-2" as="script">
     <link rel="preload" href="https://cdn.jsdelivr.net/gh/Aaditxn13/Portfolio---2026@070103a24eed226e60226dc6c6e9841e851bc65a/asset/lazy_dog.ttf" as="font" type="font/ttf" crossorigin>
     <link rel="preload" href="https://cdn.jsdelivr.net/gh/Aaditxn13/Portfolio---2026@070103a24eed226e60226dc6c6e9841e851bc65a/asset/fonts/ExposureTrial-10.otf" as="font" type="font/otf" crossorigin>
@@ -35,7 +35,7 @@
             } catch (e) {}
         })();
     </script>
-    <link rel="stylesheet" href="style.css?v=mlist-12">
+    <link rel="stylesheet" href="style.css?v=mlist-14">
     <!-- Homepage: Bricolage only (serif/display load lazily via hero). Same
          opsz+wght axis as inner pages so nav links match exactly. -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -179,7 +179,8 @@
                             <feFuncG type="linear" slope="1.18" intercept="-0.05"/>
                             <feFuncB type="linear" slope="1.18" intercept="-0.05"/>
                         </feComponentTransfer>
-                        <feImage x="0" y="0" width="100%" height="100%" preserveAspectRatio="none" result="guilloche" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 380'%3E%3Crect width='300' height='380' fill='%23f4f4f4'/%3E%3Cg fill='none' stroke='%23262626' stroke-width='0.8' opacity='0.5'%3E%3Cellipse cx='150' cy='190' rx='146' ry='34'/%3E%3Cellipse cx='150' cy='190' rx='130' ry='52'/%3E%3Cellipse cx='150' cy='190' rx='112' ry='72'/%3E%3Cellipse cx='150' cy='190' rx='92' ry='92'/%3E%3Cellipse cx='150' cy='190' rx='72' ry='114'/%3E%3Cellipse cx='150' cy='190' rx='52' ry='136'/%3E%3C/g%3E%3Cg fill='none' stroke='%231a1a1a' stroke-width='0.7' opacity='0.38' transform='rotate(28 150 190)'%3E%3Cellipse cx='150' cy='190' rx='148' ry='38'/%3E%3Cellipse cx='150' cy='190' rx='130' ry='58'/%3E%3Cellipse cx='150' cy='190' rx='108' ry='78'/%3E%3Cellipse cx='150' cy='190' rx='86' ry='100'/%3E%3Cellipse cx='150' cy='190' rx='64' ry='122'/%3E%3C/g%3E%3Cg fill='none' stroke='%23ffffff' stroke-width='0.75' opacity='0.5' transform='rotate(-24 150 190)'%3E%3Cellipse cx='150' cy='190' rx='142' ry='42'/%3E%3Cellipse cx='150' cy='190' rx='120' ry='62'/%3E%3Cellipse cx='150' cy='190' rx='98' ry='84'/%3E%3Cellipse cx='150' cy='190' rx='76' ry='106'/%3E%3C/g%3E%3C/svg%3E"/>
+                        <!-- plain paper tone (the engraved oval lines that used to be drawn here were removed) -->
+                        <feFlood flood-color="#f4f4f4" result="guilloche"/>
                         <feBlend in="mono" in2="guilloche" mode="multiply" result="etched"/>
                         <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="7" result="grain"/>
                         <feBlend in="etched" in2="grain" mode="soft-light"/>
