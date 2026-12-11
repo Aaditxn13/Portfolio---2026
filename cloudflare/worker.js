@@ -1,0 +1,697 @@
+// Server code for the portfolio on Cloudflare Pages.
+// The build copies this file to dist/_worker.js.
+//
+// Styles, scripts, images and fonts are served straight from Cloudflare's
+// edge without running this code (see dist/_routes.json). This code handles:
+//
+//   /api/where               city + country for the corner note
+//   /api/analytics/track     store one visitor event
+//   /api/analytics/auth      dashboard sign-in
+//   /api/analytics/logout    dashboard sign-out
+//   /api/analytics           dashboard numbers (signed-in only)
+//   /analytics               the dashboard page (same as /analytics.html)
+//   /v/<version>/asset/...   video and audio, with byte-range support
+//                            (needed by Safari; plain static files do not
+//                            answer range requests)
+//   /<page>.html             the pages, kept at their .html addresses
+//                            (Pages would otherwise redirect /about.html
+//                            to /about)
+//
+// Settings (Cloudflare dashboard > Pages project > Settings > Variables and Secrets):
+//   ANALYTICS_PASSWORD   password for the /analytics dashboard (secret)
+//   ANALYTICS_SECRET     optional signing secret; falls back to the password
+
+const SESSION_COOKIE = "as_analytics_session";
+const SESSION_DURATION_SECONDS = 60 * 60 * 24;
+const DAY = 86_400_000;
+const VALID_RANGES = new Set([7, 30, 90, 365]);
+const MAX_EVENTS = 15_000;
+
+const ALLOWED_EVENTS = new Set([
+    "page_view",
+    "resume_open",
+    "resume_download",
+    "project_open",
+    "outbound_click",
+    "contact_click",
+    "engaged_30s",
+    "scroll_depth"
+]);
+
+const BOT_PATTERN = /bot|crawler|spider|headless|preview|facebookexternalhit|slurp/i;
+
+const MEDIA_TYPES = {
+    mp4: "video/mp4",
+    m4v: "video/mp4",
+    mov: "video/quicktime",
+    webm: "video/webm",
+    mp3: "audio/mpeg",
+    m4a: "audio/mp4",
+    wav: "audio/wav",
+    ogg: "audio/ogg"
+};
+
+const encoder = new TextEncoder();
+
+/* ---------- small helpers ---------- */
+
+function json(data, status = 200, extraHeaders = {}) {
+    return new Response(JSON.stringify(data), {
+        status,
+        headers: {
+            "Cache-Control": "no-store",
+            "Content-Type": "application/json; charset=utf-8",
+            "X-Content-Type-Options": "nosniff",
+            "Referrer-Policy": "no-referrer",
+            ...extraHeaders
+        }
+    });
+}
+
+function toBase64Url(buffer) {
+    let binary = "";
+    new Uint8Array(buffer).forEach((byte) => { binary += String.fromCharCode(byte); });
+    return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+async function hmac(secret, value) {
+    const key = await crypto.subtle.importKey(
+        "raw",
+        encoder.encode(secret),
+        { name: "HMAC", hash: "SHA-256" },
+        false,
+        ["sign"]
+    );
+    return toBase64Url(await crypto.subtle.sign("HMAC", key, encoder.encode(value)));
+}
+
+// Compares two strings without leaking where they differ.
+function safeEqual(left, right) {
+    if (typeof left !== "string" || typeof right !== "string" || left.length !== right.length) {
+        return false;
+    }
+    let diff = 0;
+    for (let index = 0; index < left.length; index += 1) {
+        diff |= left.charCodeAt(index) ^ right.charCodeAt(index);
+    }
+    return diff === 0;
+}
+
+// Requests allowed per visitor address, per minute.
+const LIMITS = { auth: 10, track: 40, read: 60 };
+
+// Soft rate limit, counted in the database. The visitor's address is stored
+// only as a one-way fingerprint. If counting fails the request is let through.
+async function allowed(request, env, ctx, scope) {
+    try {
+        const address = request.headers.get("cf-connecting-ip") || "unknown";
+        const fingerprint = (await hmac(getSecret(env) || "rate-limit", address)).slice(0, 22);
+        const minute = Math.floor(Date.now() / 60_000);
+        const row = await env.DB.prepare(
+            `INSERT INTO rate_limits (key, window_start, count) VALUES (?1, ?2, 1)
+             ON CONFLICT(key) DO UPDATE SET
+                 count = CASE WHEN window_start = excluded.window_start THEN count + 1 ELSE 1 END,
+                 window_start = excluded.window_start
+             RETURNING count`
+        ).bind(`${scope}:${fingerprint}`, minute).first();
+        // Now and then, clear out counters that are more than an hour old.
+        if (Math.random() < 0.02) {
+            ctx.waitUntil(
+                env.DB.prepare("DELETE FROM rate_limits WHERE window_start < ?1")
+                    .bind(minute - 60).run().catch(() => {})
+            );
+        }
+        return !row || row.count <= LIMITS[scope];
+    } catch {
+        return true;
+    }
+}
+
+function tooMany() {
+    return json({ error: "Too many requests. Try again in a minute." }, 429, { "Retry-After": "60" });
+}
+
+/* ---------- dashboard session ---------- */
+
+function getSecret(env) {
+    return env.ANALYTICS_SECRET || env.ANALYTICS_PASSWORD || "";
+}
+
+function isAnalyticsConfigured(env) {
+    return Boolean(env.ANALYTICS_PASSWORD && getSecret(env));
+}
+
+async function passwordMatches(env, candidate) {
+    if (!isAnalyticsConfigured(env) || typeof candidate !== "string") return false;
+    const secret = getSecret(env);
+    const [expected, received] = await Promise.all([
+        hmac(secret, env.ANALYTICS_PASSWORD),
+        hmac(secret, candidate)
+    ]);
+    return safeEqual(expected, received);
+}
+
+function isLocal(request) {
+    return ["localhost", "127.0.0.1"].includes(new URL(request.url).hostname);
+}
+
+async function createSessionCookie(request, env) {
+    const expiresAt = Math.floor(Date.now() / 1000) + SESSION_DURATION_SECONDS;
+    const value = `${expiresAt}.${await hmac(getSecret(env), String(expiresAt))}`;
+    const secure = isLocal(request) ? "" : "; Secure";
+    return `${SESSION_COOKIE}=${value}; Path=/; HttpOnly${secure}; SameSite=Strict; Max-Age=${SESSION_DURATION_SECONDS}`;
+}
+
+function clearSessionCookie(request) {
+    const secure = isLocal(request) ? "" : "; Secure";
+    return `${SESSION_COOKIE}=; Path=/; HttpOnly${secure}; SameSite=Strict; Max-Age=0`;
+}
+
+async function hasValidSession(request, env) {
+    if (!isAnalyticsConfigured(env)) return false;
+    const cookieHeader = request.headers.get("cookie") || "";
+    const cookies = Object.fromEntries(
+        cookieHeader
+            .split(";")
+            .map((entry) => entry.trim().split("="))
+            .filter(([key, value]) => key && value)
+    );
+    const session = cookies[SESSION_COOKIE];
+    if (!session) return false;
+
+    const [expiresAt, signature] = session.split(".");
+    if (!expiresAt || !signature || Number(expiresAt) <= Math.floor(Date.now() / 1000)) {
+        return false;
+    }
+    return safeEqual(await hmac(getSecret(env), expiresAt), signature);
+}
+
+/* ---------- /api/where ---------- */
+
+function handleWhere(request) {
+    if (request.method !== "GET") {
+        return json({ error: "Method not allowed." }, 405, { Allow: "GET" });
+    }
+    // Cloudflare works out a rough location from the visitor's IP address at
+    // its edge. Only the city name and two-letter country code are passed
+    // back; nothing is stored or logged here.
+    const city = String(request.cf?.city || "").slice(0, 80);
+    const country = String(request.cf?.country || "").slice(0, 2).toUpperCase();
+    return new Response(JSON.stringify({ city, country }), {
+        headers: {
+            "Content-Type": "application/json; charset=utf-8",
+            "Cache-Control": "private, no-store",
+            "X-Content-Type-Options": "nosniff"
+        }
+    });
+}
+
+/* ---------- /api/analytics/track ---------- */
+
+function cleanText(value, maxLength = 180) {
+    if (typeof value !== "string") return "";
+    return value.replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, maxLength);
+}
+
+function cleanPath(value) {
+    const path = cleanText(value, 220);
+    if (!path.startsWith("/") || path.startsWith("//")) return "/";
+    return path.split("?")[0].split("#")[0] || "/";
+}
+
+function cleanId(value) {
+    const id = cleanText(value, 80);
+    return /^[a-zA-Z0-9_-]{8,80}$/.test(id) ? id : "";
+}
+
+function classifyDevice(userAgent) {
+    if (/ipad|tablet|kindle/i.test(userAgent)) return "Tablet";
+    if (/mobile|iphone|android/i.test(userAgent)) return "Mobile";
+    return "Desktop";
+}
+
+function classifyBrowser(userAgent) {
+    if (/edg\//i.test(userAgent)) return "Edge";
+    if (/firefox\//i.test(userAgent)) return "Firefox";
+    if (/chrome\//i.test(userAgent) && !/edg\//i.test(userAgent)) return "Chrome";
+    if (/safari\//i.test(userAgent) && !/chrome\//i.test(userAgent)) return "Safari";
+    return "Other";
+}
+
+function safeReferrer(value) {
+    const referrer = cleanText(value, 320);
+    if (!referrer) return "Direct";
+    try {
+        const url = new URL(referrer);
+        return `${url.hostname}${url.pathname === "/" ? "" : url.pathname}`.slice(0, 180);
+    } catch {
+        return "Direct";
+    }
+}
+
+let regionNames;
+function countryName(code) {
+    if (!code) return "Unknown";
+    try {
+        regionNames = regionNames || new Intl.DisplayNames(["en"], { type: "region" });
+        return regionNames.of(code) || code;
+    } catch {
+        return code;
+    }
+}
+
+async function handleTrack(request, env, ctx) {
+    if (request.method !== "POST") {
+        return new Response(null, {
+            status: 405,
+            headers: { Allow: "POST", "Cache-Control": "no-store" }
+        });
+    }
+
+    const userAgent = cleanText(request.headers.get("user-agent") || "", 320);
+    if (!userAgent || BOT_PATTERN.test(userAgent)) {
+        return new Response(null, { status: 204 });
+    }
+
+    if (!(await allowed(request, env, ctx, "track"))) return tooMany();
+
+    let payload;
+    try {
+        const raw = await request.text();
+        if (raw.length > 12_000) throw new Error("Payload too large");
+        payload = JSON.parse(raw);
+    } catch {
+        return json({ error: "Invalid event." }, 400);
+    }
+
+    const eventName = cleanText(payload?.event, 40);
+    const visitorId = cleanId(payload?.visitorId);
+    const sessionId = cleanId(payload?.sessionId);
+    if (!ALLOWED_EVENTS.has(eventName) || !visitorId || !sessionId) {
+        return json({ error: "Invalid event." }, 400);
+    }
+
+    const countryCode = cleanText(String(request.cf?.country || ""), 4).toUpperCase();
+    const value = Number.isFinite(Number(payload?.value))
+        ? Math.max(0, Math.min(100, Number(payload.value)))
+        : null;
+
+    try {
+        await env.DB.prepare(
+            `INSERT INTO events
+                (id, event, timestamp, visitor_id, session_id, path, title, referrer,
+                 target, value, device, browser, country, country_code, city)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15)`
+        ).bind(
+            crypto.randomUUID(),
+            eventName,
+            new Date().toISOString(),
+            visitorId,
+            sessionId,
+            cleanPath(payload?.path),
+            cleanText(payload?.title, 140),
+            safeReferrer(payload?.referrer),
+            cleanText(payload?.target, 220),
+            value,
+            classifyDevice(userAgent),
+            classifyBrowser(userAgent),
+            cleanText(countryName(countryCode), 80),
+            countryCode,
+            cleanText(String(request.cf?.city || ""), 80)
+        ).run();
+    } catch (error) {
+        console.error("Analytics write failed", error);
+        return json({ error: "Event could not be stored." }, 503);
+    }
+
+    return new Response(null, {
+        status: 204,
+        headers: {
+            "Cache-Control": "no-store",
+            "X-Content-Type-Options": "nosniff"
+        }
+    });
+}
+
+/* ---------- /api/analytics/auth + logout ---------- */
+
+async function handleAuth(request, env, ctx) {
+    if (request.method === "GET") {
+        return json({ configured: isAnalyticsConfigured(env) });
+    }
+    if (request.method !== "POST") {
+        return json({ error: "Method not allowed." }, 405, { Allow: "GET, POST" });
+    }
+    if (!(await allowed(request, env, ctx, "auth"))) return tooMany();
+
+    if (!isAnalyticsConfigured(env)) {
+        return json({
+            error: "Analytics is not configured. Set ANALYTICS_PASSWORD in Cloudflare."
+        }, 503);
+    }
+
+    let body;
+    try {
+        body = await request.json();
+    } catch {
+        return json({ error: "Enter your dashboard password." }, 400);
+    }
+
+    if (!(await passwordMatches(env, body?.password))) {
+        return json({ error: "That password is not correct." }, 401);
+    }
+
+    return json(
+        { authenticated: true },
+        200,
+        { "Set-Cookie": await createSessionCookie(request, env) }
+    );
+}
+
+function handleLogout(request) {
+    if (request.method !== "POST") {
+        return json({ error: "Method not allowed." }, 405, { Allow: "POST" });
+    }
+    return json(
+        { authenticated: false },
+        200,
+        { "Set-Cookie": clearSessionCookie(request) }
+    );
+}
+
+/* ---------- /api/analytics (dashboard numbers) ---------- */
+
+function increment(map, key) {
+    const label = key || "Unknown";
+    map.set(label, (map.get(label) || 0) + 1);
+}
+
+function ranked(map, limit = 8) {
+    return [...map.entries()]
+        .map(([label, value]) => ({ label, value }))
+        .sort((a, b) => b.value - a.value || a.label.localeCompare(b.label))
+        .slice(0, limit);
+}
+
+function pageLabel(path) {
+    if (path === "/" || path === "/index.html") return "Home";
+    if (path === "/about.html") return "About";
+    if (path === "/play.html") return "Play";
+    return path
+        .replace(/^\//, "")
+        .replace(/\.html$/, "")
+        .replace(/-/g, " ")
+        .replace(/\b\w/g, (character) => character.toUpperCase());
+}
+
+function referrerLabel(referrer) {
+    if (!referrer || referrer === "Direct") return "Direct";
+    return referrer.split("/")[0].replace(/^www\./, "");
+}
+
+async function readEvents(env, cutoffIso) {
+    const { results } = await env.DB.prepare(
+        `SELECT id, event, timestamp, visitor_id AS visitorId, session_id AS sessionId,
+                path, title, referrer, target, value, device, browser,
+                country, country_code AS countryCode, city
+           FROM events
+          WHERE timestamp >= ?1
+          ORDER BY timestamp DESC
+          LIMIT ?2`
+    ).bind(cutoffIso, MAX_EVENTS).all();
+    return (results || []).reverse();
+}
+
+export function aggregate(events, days) {
+    const pageViews = events.filter((event) => event.event === "page_view");
+    const visitorIds = new Set(pageViews.map((event) => event.visitorId));
+    const sessionIds = new Set(pageViews.map((event) => event.sessionId));
+    const downloads = events.filter((event) => event.event === "resume_download");
+    const engaged = new Set(
+        events.filter((event) => event.event === "engaged_30s").map((event) => event.sessionId)
+    );
+
+    const pages = new Map();
+    const referrers = new Map();
+    const countries = new Map();
+    const devices = new Map();
+    const browsers = new Map();
+    const timelineMap = new Map();
+    const visitors = new Map();
+
+    const start = new Date();
+    start.setUTCHours(0, 0, 0, 0);
+    start.setUTCDate(start.getUTCDate() - days + 1);
+    for (let index = 0; index < days; index += 1) {
+        const date = new Date(start.getTime() + index * DAY).toISOString().slice(0, 10);
+        timelineMap.set(date, { date, views: 0, visitors: new Set(), downloads: 0 });
+    }
+
+    events.forEach((event) => {
+        const date = String(event.timestamp).slice(0, 10);
+        const day = timelineMap.get(date);
+        if (day) {
+            if (event.event === "page_view") {
+                day.views += 1;
+                day.visitors.add(event.visitorId);
+            }
+            if (event.event === "resume_download") day.downloads += 1;
+        }
+
+        if (event.event === "page_view") {
+            increment(pages, pageLabel(event.path));
+            increment(referrers, referrerLabel(event.referrer));
+            increment(countries, event.country);
+            increment(devices, event.device);
+            increment(browsers, event.browser);
+        }
+
+        const current = visitors.get(event.visitorId) || {
+            visitorId: event.visitorId,
+            firstSeen: event.timestamp,
+            lastSeen: event.timestamp,
+            sessions: new Set(),
+            pages: new Set(),
+            pageViews: 0,
+            country: event.country || "Unknown",
+            city: event.city || "",
+            device: event.device || "Unknown",
+            browser: event.browser || "Unknown",
+            referrer: referrerLabel(event.referrer),
+            resumeDownloaded: false,
+            engaged: false
+        };
+        if (new Date(event.timestamp) < new Date(current.firstSeen)) current.firstSeen = event.timestamp;
+        if (new Date(event.timestamp) > new Date(current.lastSeen)) current.lastSeen = event.timestamp;
+        current.sessions.add(event.sessionId);
+        if (event.event === "page_view") {
+            current.pages.add(pageLabel(event.path));
+            current.pageViews += 1;
+        }
+        if (event.event === "resume_download") current.resumeDownloaded = true;
+        if (event.event === "engaged_30s") current.engaged = true;
+        visitors.set(event.visitorId, current);
+    });
+
+    const recentVisitors = [...visitors.values()]
+        .sort((a, b) => new Date(b.lastSeen) - new Date(a.lastSeen))
+        .slice(0, 80)
+        .map((visitor) => ({
+            ...visitor,
+            visitorId: visitor.visitorId.slice(0, 8),
+            sessions: visitor.sessions.size,
+            pages: [...visitor.pages]
+        }));
+
+    return {
+        generatedAt: new Date().toISOString(),
+        range: days,
+        metrics: {
+            visitors: visitorIds.size,
+            sessions: sessionIds.size,
+            pageViews: pageViews.length,
+            resumeDownloads: downloads.length,
+            downloadRate: visitorIds.size
+                ? Number(((new Set(downloads.map((event) => event.visitorId)).size / visitorIds.size) * 100).toFixed(1))
+                : 0,
+            engagedSessions: engaged.size
+        },
+        timeline: [...timelineMap.values()].map((day) => ({
+            date: day.date,
+            views: day.views,
+            visitors: day.visitors.size,
+            downloads: day.downloads
+        })),
+        topPages: ranked(pages),
+        referrers: ranked(referrers),
+        countries: ranked(countries),
+        devices: ranked(devices, 4),
+        browsers: ranked(browsers, 6),
+        recentVisitors
+    };
+}
+
+async function handleReport(request, env, ctx, url) {
+    if (request.method !== "GET") {
+        return json({ error: "Method not allowed." }, 405, { Allow: "GET" });
+    }
+    if (!(await allowed(request, env, ctx, "read"))) return tooMany();
+    if (!isAnalyticsConfigured(env)) {
+        return json({ error: "Analytics is not configured.", code: "NOT_CONFIGURED" }, 503);
+    }
+    if (!(await hasValidSession(request, env))) {
+        return json({ error: "Authentication required.", code: "UNAUTHORIZED" }, 401);
+    }
+
+    const requestedDays = Number(url.searchParams.get("days") || 30);
+    const days = VALID_RANGES.has(requestedDays) ? requestedDays : 30;
+    const cutoffDate = new Date();
+    cutoffDate.setUTCHours(0, 0, 0, 0);
+    cutoffDate.setUTCDate(cutoffDate.getUTCDate() - days + 1);
+
+    try {
+        const events = await readEvents(env, cutoffDate.toISOString());
+        return json(aggregate(events, days));
+    } catch (error) {
+        console.error("Analytics read failed", error);
+        return json({ error: "Analytics data could not be loaded." }, 503);
+    }
+}
+
+/* ---------- /analytics (dashboard page) ---------- */
+
+async function handleAnalyticsPage(request, env, url) {
+    const page = await env.ASSETS.fetch(new Request(new URL("/analytics", url), {
+        method: request.method === "HEAD" ? "HEAD" : "GET",
+        headers: { Accept: request.headers.get("accept") || "text/html" }
+    }));
+    const headers = new Headers(page.headers);
+    headers.set("Cache-Control", "no-store");
+    headers.set("X-Robots-Tag", "noindex, nofollow, noarchive");
+    headers.set("X-Frame-Options", "DENY");
+    headers.set("Referrer-Policy", "no-referrer");
+    return new Response(page.body, { status: page.status, headers });
+}
+
+/* ---------- pages at their .html addresses ---------- */
+
+const PAGE_REDIRECTS = { "/project-3.html": "/project-4.html" };
+
+async function handlePage(request, env, url) {
+    if (PAGE_REDIRECTS[url.pathname]) {
+        return Response.redirect(new URL(PAGE_REDIRECTS[url.pathname], url).toString(), 301);
+    }
+    // Cloudflare Pages keeps each page under its name without ".html".
+    // Fetch that copy and answer at the address the visitor asked for.
+    const target = new URL(url);
+    target.pathname = url.pathname.replace(/\/index\.html$/, "/").replace(/\.html$/, "");
+    return env.ASSETS.fetch(new Request(target, request));
+}
+
+/* ---------- /v/<version>/asset/... (video and audio) ---------- */
+
+function parseRange(header, size) {
+    const match = /^bytes=(\d*)-(\d*)$/.exec((header || "").trim());
+    if (!match || (match[1] === "" && match[2] === "")) return null;
+    let start;
+    let end;
+    if (match[1] === "") {
+        const suffix = Number(match[2]);
+        if (!suffix) return "invalid";
+        start = Math.max(size - suffix, 0);
+        end = size - 1;
+    } else {
+        start = Number(match[1]);
+        end = match[2] === "" ? size - 1 : Math.min(Number(match[2]), size - 1);
+    }
+    if (start > end || start >= size) return "invalid";
+    return { start, end };
+}
+
+async function handleMedia(request, env, url) {
+    if (request.method !== "GET" && request.method !== "HEAD") {
+        return new Response(null, { status: 405, headers: { Allow: "GET, HEAD" } });
+    }
+
+    const assetPath = url.pathname.replace(/^\/v\/[^/]+\//, "/");
+    const extension = (/\.([a-z0-9]+)$/i.exec(assetPath) || [])[1]?.toLowerCase() || "";
+    if (!assetPath.startsWith("/asset/") || !MEDIA_TYPES[extension]) {
+        return new Response("Not found", { status: 404 });
+    }
+
+    const asset = await env.ASSETS.fetch(new Request(new URL(assetPath, url), { method: "GET" }));
+    if (asset.status !== 200) {
+        return new Response("Not found", { status: 404 });
+    }
+
+    const etag = asset.headers.get("etag") || "";
+    const baseHeaders = {
+        "Content-Type": MEDIA_TYPES[extension],
+        "Accept-Ranges": "bytes",
+        // The <version> part of the URL changes whenever any asset changes,
+        // so this response can be kept forever.
+        "Cache-Control": "public, max-age=31536000, immutable",
+        "X-Content-Type-Options": "nosniff"
+    };
+    if (etag) baseHeaders.ETag = etag;
+
+    if (etag && request.headers.get("if-none-match") === etag) {
+        return new Response(null, { status: 304, headers: baseHeaders });
+    }
+
+    const body = await asset.arrayBuffer();
+    const size = body.byteLength;
+    const range = parseRange(request.headers.get("range"), size);
+
+    if (range === "invalid") {
+        return new Response(null, {
+            status: 416,
+            headers: { ...baseHeaders, "Content-Range": `bytes */${size}` }
+        });
+    }
+
+    if (!range) {
+        return new Response(request.method === "HEAD" ? null : body, {
+            status: 200,
+            headers: { ...baseHeaders, "Content-Length": String(size) }
+        });
+    }
+
+    const length = range.end - range.start + 1;
+    return new Response(request.method === "HEAD" ? null : body.slice(range.start, range.end + 1), {
+        status: 206,
+        headers: {
+            ...baseHeaders,
+            "Content-Range": `bytes ${range.start}-${range.end}/${size}`,
+            "Content-Length": String(length)
+        }
+    });
+}
+
+/* ---------- router ---------- */
+
+export default {
+    async fetch(request, env, ctx) {
+        const url = new URL(request.url);
+        const path = url.pathname;
+
+        try {
+            if (path === "/api/where") return handleWhere(request);
+            if (path === "/api/analytics/track") return await handleTrack(request, env, ctx);
+            if (path === "/api/analytics/auth") return await handleAuth(request, env, ctx);
+            if (path === "/api/analytics/logout") return handleLogout(request);
+            if (path === "/api/analytics") return await handleReport(request, env, ctx, url);
+            if (path.startsWith("/api/")) return json({ error: "Not found." }, 404);
+            if (path === "/analytics" || path === "/analytics/" || path === "/analytics.html") {
+                return await handleAnalyticsPage(request, env, url);
+            }
+            if (path.startsWith("/v/")) return await handleMedia(request, env, url);
+            if (path.endsWith(".html")) return await handlePage(request, env, url);
+        } catch (error) {
+            console.error("Worker error", error);
+            return json({ error: "Something went wrong." }, 500);
+        }
+
+        return env.ASSETS.fetch(request);
+    }
+};

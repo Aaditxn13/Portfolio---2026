@@ -1,0 +1,17 @@
+{
+    "$schema": "node_modules/wrangler/config-schema.json",
+
+    // Cloudflare Pages project. Build with: npm run build:cloudflare
+    "name": "adityaaa",
+    "pages_build_output_dir": "./dist",
+    "compatibility_date": "2026-11-01",
+
+    // Visitor analytics (replaces Netlify Blobs).
+    "d1_databases": [
+        {
+            "binding": "DB",
+            "database_name": "portfolio-analytics",
+            "database_id": "c00cc767-c5f7-4812-ac9c-88a32f7e4d4b"
+        }
+    ]
+}
