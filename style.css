@@ -1521,8 +1521,9 @@ body.resume-modal-open {
     transition: filter 220ms ease;
 }
 
+/* Hover / tap: the photo in colour, bright, soft and slightly dreamy. */
 .hero-v2__stamp-photo-frame:hover .hero-v2__stamp-photo {
-    filter: none;
+    filter: url("#hero-stamp-colour-filter");
 }
 
 /* Dappled-light shader overlay --------------------------------------------- */
