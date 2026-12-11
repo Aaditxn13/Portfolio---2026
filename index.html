@@ -16,15 +16,14 @@
     <title>AS | Designer Portfolio</title>
     <link rel="canonical" href="https://adityaaa.com/">
     <link rel="icon" type="image/png" href="https://cdn.jsdelivr.net/gh/Aaditxn13/Portfolio---2026@070103a24eed226e60226dc6c6e9841e851bc65a/asset/favicon.png?v=blue-logo-1">
-    <link rel="preload" href="style.css?v=phones-2" as="style">
-    <link rel="preload" href="script.js?v=edge-blur-1" as="script">
+    <link rel="preload" href="style.css?v=proto-5" as="style">
+    <link rel="preload" href="script.js?v=corner-7" as="script">
     <link rel="preload" href="https://cdn.jsdelivr.net/gh/Aaditxn13/Portfolio---2026@070103a24eed226e60226dc6c6e9841e851bc65a/asset/lazy_dog.ttf" as="font" type="font/ttf" crossorigin>
     <link rel="preload" href="https://cdn.jsdelivr.net/gh/Aaditxn13/Portfolio---2026@070103a24eed226e60226dc6c6e9841e851bc65a/asset/fonts/ExposureTrial-10.otf" as="font" type="font/otf" crossorigin>
     <!-- Above-fold media: start fetching in parallel with CSS/JS so the
          hero stamp + arrow are ready by first paint. -->
     <link rel="preload" as="image" href="https://cdn.jsdelivr.net/gh/Aaditxn13/Portfolio---2026@070103a24eed226e60226dc6c6e9841e851bc65a/asset/hero-stamp-base.png" fetchpriority="high">
     <link rel="preload" as="image" href="https://cdn.jsdelivr.net/gh/Aaditxn13/Portfolio---2026@070103a24eed226e60226dc6c6e9841e851bc65a/asset/hero-stamp-photo.png" fetchpriority="high">
-    <link rel="preload" as="image" href="https://cdn.jsdelivr.net/gh/Aaditxn13/Portfolio---2026@070103a24eed226e60226dc6c6e9841e851bc65a/asset/hero-arrow.svg" fetchpriority="high">
     <script>
         /* Home intro (asset/hero-intro.js): once per session, ?intro replays. */
         (function () {
@@ -36,13 +35,13 @@
             } catch (e) {}
         })();
     </script>
-    <link rel="stylesheet" href="style.css?v=phones-2">
+    <link rel="stylesheet" href="style.css?v=proto-5">
     <!-- Homepage: Bricolage only (serif/display load lazily via hero). Same
          opsz+wght axis as inner pages so nav links match exactly. -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link
-        href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,200..800&display=swap"
+        href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,200..800&family=DM+Mono:wght@400;500&family=Inter:wght@500;600;700;800&display=swap"
         rel="stylesheet">
 </head>
 
@@ -161,13 +160,9 @@
                         <span class="hero-v2__sticker hero-v2__sticker--dot"></span>
                     </div>
 
-                    <!-- Hand-lettered credit note + curly arrow pointing up
-                         toward the headline. Lazy Dog face is loaded via
-                         @font-face at the top of style.css. -->
-                    <div class="hero-v2__credit" aria-label="Designing at Zeta">
-                        <span class="hero-v2__credit-text">Designing at Zeta</span>
-                        <img class="hero-v2__credit-arrow" src="https://cdn.jsdelivr.net/gh/Aaditxn13/Portfolio---2026@070103a24eed226e60226dc6c6e9841e851bc65a/asset/hero-arrow.svg" alt="" aria-hidden="true" width="85" height="90" fetchpriority="high" decoding="async">
-                    </div>
+                    <!-- Where I work, set in the hero's serif under the last
+                         ruler line. "Zeta" is italic with a dotted underline. -->
+                    <p class="hero-v2__credit" aria-label="Designing at Zeta">Designing @ <em>Zeta</em></p>
                 </div>
 
                 <div class="hero-v2__stamp" aria-hidden="true">
@@ -192,7 +187,7 @@
                 </svg>
             </div>
         </section>
-        <script src="asset/scroll-sound.js?v=6"></script>
+        <script src="asset/scroll-sound.js?v=11"></script>
         <script src="asset/hero-intro.js?v=14"></script>
 
         <!-- Projects Section -->
@@ -310,12 +305,15 @@
     <!-- Project Modal Overlay -->
 
     <script src="asset/analytics.js?v=analytics-1" defer></script>
-    <script src="script.js?v=edge-blur-1" defer></script>
+    <script src="script.js?v=corner-7" defer></script>
     <script src="asset/lazy-load.js?v=tree-only-1" defer></script>
     <script src="https://cdn.jsdelivr.net/npm/lenis@1.1.13/dist/lenis.min.js" defer></script>
     <script src="asset/lazy-scroll.js?v=2" defer></script>
-    <script src="asset/work-carousel.js?v=10" defer></script>
-    <script src="asset/work-shader.js?v=parallax-2" defer></script>
+    <script src="asset/work-carousel.js?v=haptic-2" defer></script>
+    <script src="asset/work-prototypes.js?v=5" defer></script>
+    <script src="asset/work-shader.js?v=sync-1" defer></script>
+    <!-- Wobbling ("line boil") headings -->
+    <script src="asset/text-boil.js?v=4" defer></script>
 
 </body>
 

@@ -14,15 +14,15 @@
     <link rel="icon" type="image/png" href="https://cdn.jsdelivr.net/gh/Aaditxn13/Portfolio---2026@070103a24eed226e60226dc6c6e9841e851bc65a/asset/favicon.png?v=blue-logo-1">
     <link rel="preload" as="image" href="https://cdn.jsdelivr.net/gh/Aaditxn13/Portfolio---2026@070103a24eed226e60226dc6c6e9841e851bc65a/asset/me.avif" type="image/avif" fetchpriority="high">
     <link rel="preload" href="https://cdn.jsdelivr.net/gh/Aaditxn13/Portfolio---2026@070103a24eed226e60226dc6c6e9841e851bc65a/asset/fonts/ExposureTrial-10.otf" as="font" type="font/otf" crossorigin>
-    <link rel="stylesheet" href="style.css?v=phones-2">
+    <link rel="stylesheet" href="style.css?v=proto-5">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link
-        href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,200..800&family=Inter:ital,wght@0,100..900;1,100..900&family=Libre+Caslon+Text:ital,wght@0,400;0,700;1,400&family=Playfair+Display:ital,wght@0,400..900;1,400..900&display=swap"
+        href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,200..800&family=Inter:ital,wght@0,100..900;1,100..900&family=Libre+Caslon+Text:ital,wght@0,400;0,700;1,400&family=Playfair+Display:ital,wght@0,400..900;1,400..900&family=DM+Mono:wght@400;500&display=swap"
         rel="stylesheet"
         media="print"
         onload="this.media='all'">
-    <noscript><link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,200..800&family=Inter:ital,wght@0,100..900;1,100..900&family=Libre+Caslon+Text:ital,wght@0,400;0,700;1,400&family=Playfair+Display:ital,wght@0,400..900;1,400..900&display=swap" rel="stylesheet"></noscript>
+    <noscript><link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,200..800&family=Inter:ital,wght@0,100..900;1,100..900&family=Libre+Caslon+Text:ital,wght@0,400;0,700;1,400&family=Playfair+Display:ital,wght@0,400..900;1,400..900&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet"></noscript>
 </head>
 
 <body class="about-page">
@@ -250,27 +250,30 @@
                 return origin + Math.round((value - origin) / step) * step;
             }
 
+            // Snap every pixel so its corners sit exactly on the dots of the
+            // body's dot grid, the same way the home hero's pixels do. The
+            // dot is drawn in the centre of each background tile, so the dot
+            // lattice is the tile origin plus half a step. Everything is
+            // measured in page coordinates, so it holds at any scroll offset.
             function alignAboutPixels() {
                 const bodyStyle = getComputedStyle(document.body);
                 const backgroundSize = bodyStyle.backgroundSize.split(/\s+/);
                 const step = numericPx(backgroundSize[0], 30);
-                const originX = numericPx(bodyStyle.backgroundPositionX, 0);
-                const originY = numericPx(bodyStyle.backgroundPositionY, 0);
+                const originX = numericPx(bodyStyle.backgroundPositionX, 0) + step / 2;
+                const originY = numericPx(bodyStyle.backgroundPositionY, 0) + step / 2;
                 const rect = wrap.getBoundingClientRect();
+                const left = rect.left + window.scrollX;
+                const top = rect.top + window.scrollY;
 
                 placements.forEach(([className, xCells, yCells, anchor]) => {
                     const pixel = wrap.querySelector(`.${className}`);
                     if (!pixel) return;
 
-                    const intendedX = anchor === 'top-right'
-                        ? rect.right + xCells * step
-                        : rect.left + xCells * step;
-                    const intendedY = anchor === 'top-right'
-                        ? rect.top + yCells * step
-                        : rect.bottom + yCells * step;
+                    const intendedX = (anchor === 'top-right' ? left + rect.width : left) + xCells * step;
+                    const intendedY = (anchor === 'top-right' ? top : top + rect.height) + yCells * step;
 
-                    pixel.style.left = `${snapToGrid(intendedX, originX, step) - rect.left}px`;
-                    pixel.style.top = `${snapToGrid(intendedY, originY, step) - rect.top}px`;
+                    pixel.style.left = `${snapToGrid(intendedX, originX, step) - left}px`;
+                    pixel.style.top = `${snapToGrid(intendedY, originY, step) - top}px`;
                     pixel.style.right = 'auto';
                     pixel.style.bottom = 'auto';
                     pixel.style.width = `${step}px`;
@@ -278,9 +281,27 @@
                 });
             }
 
+            // Re-align whenever the grid or the photo could have moved: the
+            // navbar height and grid scale are written onto <html> after load,
+            // fonts shift the layout, and the window can resize.
+            let alignRaf = 0;
+            const requestAlign = () => {
+                if (alignRaf) return;
+                alignRaf = requestAnimationFrame(() => { alignRaf = 0; alignAboutPixels(); });
+            };
+
             alignAboutPixels();
-            window.addEventListener('load', alignAboutPixels, { once: true });
-            window.addEventListener('resize', alignAboutPixels);
+            window.addEventListener('load', requestAlign);
+            window.addEventListener('resize', requestAlign);
+            if (document.fonts && document.fonts.ready) document.fonts.ready.then(requestAlign);
+            if ('ResizeObserver' in window) {
+                const ro = new ResizeObserver(requestAlign);
+                ro.observe(wrap);
+                ro.observe(document.body);
+            }
+            if ('MutationObserver' in window) {
+                new MutationObserver(requestAlign).observe(document.documentElement, { attributes: true, attributeFilter: ['style', 'class'] });
+            }
         })();
 
         (() => {
@@ -352,7 +373,8 @@
         })();
     </script>
     <script src="asset/analytics.js?v=analytics-1" defer></script>
-    <script src="script.js?v=edge-blur-1" defer></script>
+    <script src="asset/scroll-sound.js?v=11"></script>
+    <script src="script.js?v=corner-7" defer></script>
     <script src="asset/lazy-load.js?v=first-load-4" defer></script>
 </body>
 

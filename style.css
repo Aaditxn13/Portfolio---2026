@@ -508,74 +508,6 @@ html {
     height: 24px;
 }
 
-#custom-cursor-label {
-    --cursor-label-scale: 0.72;
-    position: fixed;
-    top: 0;
-    left: 0;
-    z-index: 99998;
-    display: inline-flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 14px;
-    max-width: min(360px, calc(100vw - 48px));
-    color: #fff;
-    pointer-events: none;
-    transform: translate(10px, -58px) scale(var(--cursor-label-scale));
-    transform-origin: 0 100%;
-    opacity: 0;
-    transition:
-        opacity 0.18s ease,
-        transform 0.42s cubic-bezier(0.16, 1, 0.3, 1),
-        border-radius 0.42s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-#custom-cursor-label.is-expanded {
-    --cursor-label-scale: 1;
-    opacity: 1;
-}
-
-#custom-cursor-label.is-collapsing {
-    --cursor-label-scale: 0.82;
-}
-
-.cursor-label__title {
-    display: inline-flex;
-    width: fit-content;
-    padding: 14px 20px;
-    border: 1px solid rgba(255, 255, 255, 0.52);
-    border-radius: 999px;
-    background: #ff7438;
-    box-shadow:
-        0 0 0 7px rgba(255, 255, 255, 0.34),
-        0 16px 38px rgba(255, 107, 0, 0.32);
-    font-family: var(--font-sans);
-    font-size: clamp(1.08rem, 1.85vw, 2rem);
-    font-weight: var(--type-weight-medium);
-    line-height: 1;
-    white-space: nowrap;
-}
-
-.cursor-label__desc {
-    display: none;
-    max-width: 28ch;
-    padding: 14px 20px;
-    border: 1px solid rgba(255, 255, 255, 0.44);
-    border-radius: 28px;
-    background: #ff7438;
-    box-shadow:
-        0 0 0 7px rgba(255, 255, 255, 0.26),
-        0 16px 38px rgba(255, 107, 0, 0.3);
-    font-family: var(--font-sans);
-    font-size: clamp(0.96rem, 1.22vw, 1.18rem);
-    font-weight: var(--type-weight-regular);
-    line-height: 1.23;
-}
-
-#custom-cursor-label.has-description .cursor-label__desc {
-    display: block;
-}
-
 body {
     font-family: var(--font-sans);
     font-size: var(--type-body-size);
@@ -1415,38 +1347,43 @@ body.resume-modal-open {
     font-style: italic;
 }
 
-/* Hand-lettered credit note ("Designing at Zeta") with a curly arrow that
-   loops up toward the bottom of the headline. Positioned in the hero
-   coordinate system used by every other absolute child of __content. */
+/* Where I work ("Designing at Zeta"): one line in the hero's serif, sitting
+   under the last ruler line and starting at the headline's left edge.
+   Positioned in the hero coordinate system used by every other absolute child
+   of __content (the last ruler line is at top: 403px). */
 .hero-v2__credit {
     position: absolute;
-    top: 492px;
-    left: 200px;
-    display: flex;
-    align-items: flex-end;
-    gap: 4px;
+    top: 421px;
+    left: 240px;
+    margin: 0;
+    font-family: var(--font-serif);
+    font-weight: 400;
+    font-style: italic;
+    /* A lighter weight. The serif only comes in one weight, so the letters
+       are thinned instead: a hairline in the page's background colour is
+       drawn over the edge of every stroke. Bigger --thin = lighter;
+       0 = the font's normal weight. */
+    --thin: 0.6px;
+    -webkit-text-stroke: var(--thin) var(--bg-color);
+    font-size: 28px;
+    line-height: 1.15;
+    letter-spacing: -0.02em;
     color: var(--hero-v2-ink);
+    white-space: nowrap;
     pointer-events: none;
     user-select: none;
-    transform: rotate(6deg);
-    transform-origin: left bottom;
 }
 
-.hero-v2__credit-text {
-    font-family: 'Lazy Dog', 'Caveat', cursive;
-    font-size: 44px;
-    line-height: 1;
-    letter-spacing: 0.01em;
-    transform: translateY(-2px);
-}
-
-.hero-v2__credit-arrow {
-    display: block;
-    width: 72px;
-    height: auto;
-    transform: translateY(-56px) translateX(calc(-100px));
-    pointer-events: none;
-    user-select: none;
+/* "Zeta": italic, with an underline made of round dots (drawn as a row of
+   small circles so they are true dots in every browser). */
+.hero-v2__credit em {
+    --dot: 2.6px;        /* dot diameter */
+    --dot-step: 6.5px;   /* distance from one dot to the next */
+    font-style: italic;
+    padding-bottom: 6px;
+    background:
+        radial-gradient(circle at center, currentColor calc(var(--dot) / 2 - 0.2px), transparent calc(var(--dot) / 2 + 0.3px))
+        left bottom / var(--dot-step) var(--dot) repeat-x;
 }
 
 /* Stickers near top-right of the headline ---------------------------------- */
@@ -2079,17 +2016,7 @@ body.night-mode .dappled-leaf {
         top: calc(4.5px + var(--grid-unit) * 29);
         left: calc(4.5px + var(--grid-unit) * 1);
         right: auto;
-        gap: 4px;
-        transform: rotate(5deg);
-        transform-origin: left bottom;
-    }
-    .hero-v2__credit-text {
         font-size: 24px;
-    }
-    .hero-v2__credit-arrow {
-        width: calc(var(--grid-unit) * 2.5);
-        height: auto;
-        transform: translateY(calc(var(--grid-unit) * -5.4)) translateX(calc(var(--grid-unit) * -1.25)) rotate(-9deg);
     }
 
     /* Colored pixel clusters — one grid cell each, aligned to dot centers.     */
@@ -2133,13 +2060,8 @@ body.night-mode .dappled-leaf {
         font-size: clamp(16px, 5vw, 20px);
     }
 
-    .hero-v2__credit-text {
+    .hero-v2__credit {
         font-size: clamp(18px, 5.5vw, 22px);
-    }
-
-    .hero-v2__credit-arrow {
-        width: 40px;
-        transform: translateY(-36px) translateX(-54px);
     }
 }
 
@@ -2156,10 +2078,6 @@ body.night-mode .hero-v2__headline {
     border: 1px solid rgba(255, 255, 255, 0.05);
 }
 
-body.night-mode .hero-v2__credit-arrow {
-    opacity: 0.95;
-    filter: invert(1) brightness(1.35);
-}
 
 /* Hero — Figma Portfolio-26 / Iteration 22 (1440 design width, −150px matches nav strip in file) */
 .hero-section--figma {
@@ -2481,7 +2399,7 @@ body.night-mode .hero-cta {
 
 .beyond-subtitle {
     font-family: var(--font-sans);
-    font-size: var(--type-lead-size);
+    font-size: calc(var(--type-lead-size) + 4px);
     font-weight: var(--type-lead-weight);
     letter-spacing: -0.02em;
     color: #8C8C8C;
@@ -2526,8 +2444,8 @@ body.night-mode .hero-cta {
     margin: 0;
     color: #653a21;
     font-family: 'Lazy Dog', cursive;
-    font-size: 28px;
-    line-height: 26px;
+    font-size: 32px;
+    line-height: 30px;
     letter-spacing: -0.02em;
 }
 
@@ -7312,7 +7230,7 @@ body.night-mode .cs-cta:hover { background: #fff; }
     }
 
     .beyond-subtitle {
-        font-size: calc(var(--type-lead-size) * 0.92);
+        font-size: calc(var(--type-lead-size) * 0.92 + 4px);
     }
 
     .beyond-pixels-stage {
@@ -7340,8 +7258,8 @@ body.night-mode .cs-cta:hover { background: #fff; }
     }
 
     .beyond-note {
-        font-size: 24px;
-        line-height: 24px;
+        font-size: 28px;
+        line-height: 28px;
     }
 
     .beyond-illustration {
@@ -11548,6 +11466,9 @@ html[data-case-study-id] .cs-eyebrow-heading .cs-h3 {
 .projects-section.work-carousel-section {
     position: relative;
     padding: 0;
+    /* The section is the full width of the screen: cards that run past the
+       screen edge are cut here, so the page never gains sideways scroll. */
+    overflow-x: clip;
     /* height is set by asset/work-carousel.js to 100vh + horizontal travel */
 }
 
@@ -11557,8 +11478,74 @@ html[data-case-study-id] .cs-eyebrow-heading .cs-h3 {
     position: sticky;
     top: var(--work-pin-top, 0px);
     overflow: hidden;
+    /* This box is the centred content column (max 1680px wide), but the card
+       row runs the full width of the screen. So it must only clip top and
+       bottom, never the sides, or on wide screens the side cards are cut off
+       where the page margins start. (The page itself hides sideways overflow.) */
+    overflow-x: visible;
+    overflow-y: clip;
     padding-top: clamp(24px, 3vw, 40px);
     padding-bottom: clamp(24px, 3vw, 40px);
+    /* A full screen tall, with the title + card row centred in it, so the
+       card at the centre has room to grow (asset/work-carousel.js). */
+    height: 100vh;
+    height: 100svh;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+}
+
+/* asset/work-carousel.js moves and scales each card every frame. */
+#work-wall.is-carousel .work-card {
+    transition: none;
+    will-change: transform;
+}
+
+.work-carousel-section .projects-header {
+    will-change: opacity, transform;
+}
+
+/* Side blur for the work carousel: two bands, one per side of the big card,
+   that blur whatever is behind them (the same idea as the bottom-edge blur),
+   so the side cards are out of focus as a whole and sharpen as they come into
+   the centre. Position, size and opacity are set by asset/work-carousel.js.
+   The blur fades in across the gap next to the big card, and fades out above
+   and below the cards so the band has no visible edge. Each band stops just
+   past the last card on its side (fading out over --work-side-outer), so it
+   never blurs away the page's dot grid where there are no cards. */
+.work-side-blur {
+    position: absolute;
+    z-index: 3;
+    pointer-events: none;
+    visibility: hidden;
+    -webkit-backdrop-filter: blur(var(--work-side-blur, 10px));
+            backdrop-filter: blur(var(--work-side-blur, 10px));
+    -webkit-mask-image:
+        linear-gradient(to right, transparent, #000 var(--work-side-outer, 0px), #000 calc(100% - var(--work-side-ramp, 32px)), transparent),
+        linear-gradient(to bottom, transparent, #000 var(--work-side-fade, 28px), #000 calc(100% - var(--work-side-fade, 28px)), transparent);
+            mask-image:
+        linear-gradient(to right, transparent, #000 var(--work-side-outer, 0px), #000 calc(100% - var(--work-side-ramp, 32px)), transparent),
+        linear-gradient(to bottom, transparent, #000 var(--work-side-fade, 28px), #000 calc(100% - var(--work-side-fade, 28px)), transparent);
+    -webkit-mask-composite: source-in;
+            mask-composite: intersect;
+}
+
+.work-side-blur--right {
+    -webkit-mask-image:
+        linear-gradient(to left, transparent, #000 var(--work-side-outer, 0px), #000 calc(100% - var(--work-side-ramp, 32px)), transparent),
+        linear-gradient(to bottom, transparent, #000 var(--work-side-fade, 28px), #000 calc(100% - var(--work-side-fade, 28px)), transparent);
+            mask-image:
+        linear-gradient(to left, transparent, #000 var(--work-side-outer, 0px), #000 calc(100% - var(--work-side-ramp, 32px)), transparent),
+        linear-gradient(to bottom, transparent, #000 var(--work-side-fade, 28px), #000 calc(100% - var(--work-side-fade, 28px)), transparent);
+}
+
+/* Stretched over the whole pinned area (vars set by asset/work-carousel.js). */
+#work-wall.is-carousel .work-shader-canvas {
+    inset: auto;
+    left: 0;
+    top: var(--work-canvas-top, 0px);
+    width: 100%;
+    height: var(--work-canvas-h, 100%);
 }
 
 /* Full-bleed so the WebGL canvas (inset: 0 of #work-wall) spans the whole
@@ -11773,3 +11760,1042 @@ html.hero-intro .edge-blur {
     top: auto;
     bottom: 5%;
 }
+
+/* ===== Footer scene: grass, wind and the robot (asset/footer-scene) =========
+   Built natively by footer-scene.js into .footer-grass-scene__overlay. Layers
+   sit on a 1440px artboard centred in the footer (scaled up on wide screens,
+   cropped on narrow ones, like the old iframe build). */
+.footer-scene {
+    overflow: hidden;
+    --mouse-x: 0;
+    --mouse-y: 0;
+}
+
+.footer-scene__board {
+    --board-scale: 1;
+    position: absolute;
+    top: 0;
+    left: 50%;
+    width: 1440px;
+    height: 100%;
+    margin-left: -720px;
+    transform: scale(var(--board-scale));
+    transform-origin: center top;
+}
+
+@media (min-width: 1600px) { .footer-scene__board { --board-scale: 1.12; } }
+@media (min-width: 1900px) { .footer-scene__board { --board-scale: 1.24; } }
+@media (min-width: 2200px) { .footer-scene__board { --board-scale: 1.36; } }
+
+.footer-scene__board--dark,
+body.night-mode .footer-scene__board--light {
+    display: none;
+}
+
+body.night-mode .footer-scene__board--dark {
+    display: block;
+}
+
+.footer-scene .fs {
+    position: absolute;
+}
+
+.footer-scene .fs-fill {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    object-fit: cover;
+    pointer-events: none;
+    user-select: none;
+    -webkit-user-drag: none;
+}
+
+.footer-scene .fs-contain {
+    object-fit: contain;
+}
+
+/* Wind: every tuft leans from its base; timing varies per tuft (set inline). */
+@keyframes footer-sway {
+    0%, 100% { transform: skewX(0deg) rotate(0deg); }
+    50%      { transform: skewX(8deg) rotate(2deg); }
+}
+
+.footer-scene .fs-sway {
+    transform-origin: bottom center;
+    animation: footer-sway var(--sway-t, 2.5s) ease-in-out var(--sway-d, 0s) infinite;
+    will-change: transform;
+}
+
+/* The robot drives a little way forward along the way it faces (down-left on
+   the isometric 2:1 axis), waits, then reverses home. --rover-reach (set by
+   footer-scene.js) is how far. It never tilts: each stop has only a ~1.4px
+   settle past the mark. The pointer nudge rides on top via transform, the
+   drive via translate. Wheels, tread and blinks share the same 9s loop, so
+   they stay in step with the drive. */
+.footer-scene {
+    --rover-loop: 9s;
+    --rover-turn: -200deg;   /* how far the hubs spin over one drive */
+}
+
+@keyframes footer-rover-drive {
+    0%, 8%   { translate: 0 0; animation-timing-function: cubic-bezier(0.45, 0, 0.2, 1); }
+    43%      { translate: calc(var(--rover-reach) * -1.03) calc(var(--rover-reach) * 0.515); animation-timing-function: ease-out; }
+    46%, 58% { translate: calc(var(--rover-reach) * -1) calc(var(--rover-reach) * 0.5); animation-timing-function: cubic-bezier(0.45, 0, 0.2, 1); }
+    93%      { translate: calc(var(--rover-reach) * 0.03) calc(var(--rover-reach) * -0.015); animation-timing-function: ease-out; }
+    96%, 100% { translate: 0 0; }
+}
+
+@keyframes footer-rover-wheel {
+    0%, 8%   { rotate: 0deg; animation-timing-function: cubic-bezier(0.45, 0, 0.2, 1); }
+    43%      { rotate: calc(var(--rover-turn) * 1.03); animation-timing-function: ease-out; }
+    46%, 58% { rotate: var(--rover-turn); animation-timing-function: cubic-bezier(0.45, 0, 0.2, 1); }
+    93%      { rotate: calc(var(--rover-turn) * -0.03); animation-timing-function: ease-out; }
+    96%, 100% { rotate: 0deg; }
+}
+
+@keyframes footer-rover-tread {
+    0%, 8%   { background-position: 0 0; animation-timing-function: cubic-bezier(0.45, 0, 0.2, 1); }
+    43%      { background-position: 0 170%; animation-timing-function: ease-out; }
+    46%, 58% { background-position: 0 165%; animation-timing-function: cubic-bezier(0.45, 0, 0.2, 1); }
+    93%      { background-position: 0 -5%; animation-timing-function: ease-out; }
+    96%, 100% { background-position: 0 0; }
+}
+
+/* Eyelids close from the top: a blink as it sets off, one mid-way, one while
+   it waits, one on the way back. */
+@keyframes footer-rover-blink {
+    0%, 11%, 13.6%, 29%, 31.6%, 51%, 53.6%, 75%, 77.6%, 100% { scale: 1 0; }
+    12.2%, 30.2%, 52.2%, 76.2% { scale: 1 1; }
+}
+
+.footer-scene .fs-rover {
+    transform: translate3d(
+        calc((var(--mouse-y) - var(--mouse-x)) * 6px),
+        calc((var(--mouse-x) - var(--mouse-y)) * 3px),
+        0
+    );
+    animation: footer-rover-drive var(--rover-loop) linear infinite;
+    will-change: transform, translate;
+}
+
+.footer-scene .fs-rig {
+    position: absolute;
+    inset: 0;
+}
+
+.footer-scene .fs-rig > span {
+    position: absolute;
+    display: block;
+    pointer-events: none;
+}
+
+/* Hub: an ellipse clipped to the wheel face; inside, a squashed disc with two
+   soft blades and a centre cap, spinning. */
+.footer-scene .fs-hub {
+    border-radius: 50%;
+    overflow: hidden;
+    rotate: 6deg;
+}
+
+.footer-scene .fs-hub > i {
+    position: absolute;
+    top: 0;
+    left: 50%;
+    height: 100%;
+    aspect-ratio: 1;
+    translate: -50% 0;
+    scale: 0.44 1;
+}
+
+.footer-scene .fs-hub > i > b {
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    background:
+        radial-gradient(circle, rgba(0, 0, 0, 0.42) 0 11%, transparent 12%),
+        conic-gradient(rgba(0, 0, 0, 0.17) 0 14%, transparent 0 50%, rgba(0, 0, 0, 0.17) 0 64%, transparent 0);
+    animation: footer-rover-wheel var(--rover-loop) linear infinite;
+}
+
+/* Tread: faint lines on the tyre's rolling surface (hub side masked off). */
+.footer-scene .fs-tread {
+    border-radius: 46% 50% 50% 46% / 50%;
+    background-image: repeating-linear-gradient(to bottom, transparent 0 68%, rgba(255, 255, 255, 0.13) 68% 100%);
+    background-size: 100% 16%;
+    -webkit-mask-image: linear-gradient(to right, #000 0 40%, transparent 56%);
+            mask-image: linear-gradient(to right, #000 0 40%, transparent 56%);
+    animation: footer-rover-tread var(--rover-loop) linear infinite;
+}
+
+.footer-scene .fs-lid {
+    background: #061f3e;
+    border-radius: 42% / 28%;
+    transform-origin: 50% 0;
+    scale: 1 0;
+    animation: footer-rover-blink var(--rover-loop) linear infinite;
+}
+
+.footer-scene[data-paused="true"] .fs-sway,
+.footer-scene[data-paused="true"] .fs-rover,
+.footer-scene[data-paused="true"] .fs-rig * {
+    animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .footer-scene .fs-sway,
+    .footer-scene .fs-rover,
+    .footer-scene .fs-rig * {
+        animation: none;
+    }
+
+    .footer-scene .fs-sway,
+    .footer-scene .fs-rover {
+        transform: none;
+    }
+}
+
+/* Play page is a fixed canvas with the mascot pinned to the bottom edge, so
+   the bottom-edge blur band would sit over the mascot. No band there. */
+body.play-canvas-layout .edge-blur {
+    display: none;
+}
+
+
+/* The work section's full-screen pin is pulled over the end of the hero and
+   the start of the next section (negative margins set by
+   asset/work-carousel.js) so the gaps between sections stay small. Its empty
+   areas must not swallow clicks or hovers meant for what shows through, so
+   only the title and the cards take pointer input. */
+.projects-section.work-carousel-section {
+    pointer-events: none;
+}
+
+.work-carousel-section .projects-header,
+.work-carousel-section .work-card {
+    pointer-events: auto;
+}
+
+/* Corners: the project cards get a small 6px radius (their WebGL backgrounds
+   use CARD_RADIUS in asset/work-shader.js, keep the two equal); the photos
+   inside the "beyond the pixels" gallery are sharp, while the gallery's outer
+   container keeps its rounded corners. */
+#work-wall.is-carousel .work-card {
+    border-radius: 6px;
+}
+
+/* The film-grain tile shared by the project cards and the gallery photos:
+   dark speckles and light speckles on a transparent tile. The dark ones are
+   about half as strong as the light ones (the last two numbers of the first
+   feColorMatrix), so the grain doesn't read as black dirt on bright areas. */
+:root {
+    --film-grain-tile: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='d' x='0' y='0' width='100%' height='100%'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='matrix' values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -1.25 0.68'/%3E%3C/filter%3E%3Cfilter id='l' x='0' y='0' width='100%' height='100%'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix type='matrix' values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 -2.4 1.3'/%3E%3C/filter%3E%3Crect width='100%' height='100%' filter='url(%23d)'/%3E%3Crect width='100%' height='100%' filter='url(%23l)'/%3E%3C/svg%3E");
+}
+
+/* Moving grain over each project card (artwork, mockup and all): a tile of
+   dark and light speckles, larger than the card, that jumps to a new offset a
+   few times a second like film grain. Clipped by the card's own overflow.
+   --work-grain sets how strong it is. */
+#work-wall.is-carousel .work-card {
+    --work-grain: 0.2;
+}
+
+#work-wall.is-carousel .work-card::before {
+    content: '';
+    position: absolute;
+    inset: -60%;
+    z-index: 6;
+    pointer-events: none;
+    background-image: var(--film-grain-tile);
+    background-size: 240px 240px;
+    opacity: var(--work-grain);
+    animation: work-card-grain 0.8s steps(1) infinite;
+    will-change: transform;
+}
+
+@keyframes work-card-grain {
+    0%    { transform: translate3d(0, 0, 0); }
+    12.5% { transform: translate3d(-7%, -4%, 0); }
+    25%   { transform: translate3d(5%, -11%, 0); }
+    37.5% { transform: translate3d(-12%, 6%, 0); }
+    50%   { transform: translate3d(9%, 3%, 0); }
+    62.5% { transform: translate3d(-3%, 12%, 0); }
+    75%   { transform: translate3d(11%, -8%, 0); }
+    87.5% { transform: translate3d(-9%, -13%, 0); }
+    100%  { transform: translate3d(0, 0, 0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    #work-wall.is-carousel .work-card::before {
+        animation: none;
+    }
+}
+
+.ticker-image-wrapper,
+.ticker-image-wrapper img {
+    border-radius: 0;
+}
+
+/* The same moving grain on the photos in the "beyond the pixels" gallery,
+   photos only. --photo-grain sets how strong it is. */
+.ticker-image-wrapper {
+    position: relative;
+    --photo-grain: 0.2;
+}
+
+.ticker-image-wrapper::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background-image: var(--film-grain-tile);
+    background-size: 240px 240px;
+    opacity: var(--photo-grain);
+    animation: photo-grain 0.8s steps(1) infinite;
+}
+
+@keyframes photo-grain {
+    0%    { background-position: 0 0; }
+    12.5% { background-position: -67px -38px; }
+    25%   { background-position: 48px -105px; }
+    37.5% { background-position: -115px 57px; }
+    50%   { background-position: 86px 29px; }
+    62.5% { background-position: -29px 115px; }
+    75%   { background-position: 105px -77px; }
+    87.5% { background-position: -86px -124px; }
+    100%  { background-position: 0 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .ticker-image-wrapper::after {
+        animation: none;
+    }
+}
+
+/* ===== Hero shapes: the ball nudges the leaning bar ========================
+   Desktop layout only. The pink bar leans like a ladder: its top-right corner
+   rests on the wall (the panel's right edge) and its bottom-right corner on
+   the floor (the top of the orange square), with the green ball wedged under
+   it. When the ball rolls left, the bar has to lean further to stay on the
+   ball: its top corner slides DOWN the wall and its foot slides out along the
+   floor. When the ball rolls back, the bar stands up again. Neither end is
+   fixed. The ball turns as it rolls (travel / radius), shown by the small dot
+   on it.
+
+   The bar's box is anchored on its top-right corner, so each pose is a
+   rotation about that corner plus a drop down the wall. The poses below are
+   generated from the exact ladder maths (bar length 117, ball radius 18.5),
+   sampled along an ease-in-out, so the bar stays on the ball all the way:
+   ball travel 14px, lean 23.9deg -> 36.63deg, top corner drops 13.08px,
+   ball turns 43.4deg. To change the travel, regenerate both lists. */
+@media (min-width: 769px) {
+    .hero-v2__sticker--bar {
+        top: 184.1px;
+        left: 819.56px;
+        transform-origin: 100% 0;
+        animation: hero-bar-lean var(--hero-nudge-loop, 5s) linear infinite;
+    }
+
+    .hero-v2__sticker--dot {
+        animation: hero-ball-roll var(--hero-nudge-loop, 5s) linear infinite;
+    }
+
+    /* A mark on the ball, so its rolling can be seen. */
+    .hero-v2__sticker--dot::after {
+        content: '';
+        position: absolute;
+        left: 58%;
+        top: 14%;
+        width: 26%;
+        height: 26%;
+        border-radius: 50%;
+        background: rgba(24, 92, 34, 0.26);
+    }
+}
+
+/* A diamond set into the foot of the bar: the bar's own pink, same hue and
+   saturation, about 10 points darker. It fills the bar's width with the same
+   small gap (--diamond-gap) to the left side, the right side and the bottom
+   edge, so it reads as sitting inside the bar. The bar is 50px wide, so the
+   diamond is (50 - 2 x gap) across its points; a square that wide corner to
+   corner has sides of that / 1.4142.
+   It is loose in its seat: each time the bar moves it rocks and slips a
+   little, then settles (slightly lower and turned while the bar is leaned
+   over, back square when it stands up). The movement stays inside the gap. */
+@media (min-width: 769px) {
+    .hero-v2__sticker--bar {
+        --diamond-gap: 4px;
+        --diamond-round: 3px;     /* corner rounding; 0 = sharp points */
+        /* Rounding pulls each point in by 0.414 x the radius, so the square is
+           made that much bigger to keep the gaps exact. */
+        --diamond-across: calc(50px - 2 * var(--diamond-gap) + 0.828 * var(--diamond-round));
+        --diamond-side: calc(var(--diamond-across) / 1.4142);
+    }
+
+    .hero-v2__sticker--bar::after {
+        content: '';
+        position: absolute;
+        left: 50%;
+        /* centre sits gap + half the diamond above the bottom edge */
+        bottom: calc(var(--diamond-gap) + var(--diamond-across) / 2 - 0.414 * var(--diamond-round) - var(--diamond-side) / 2);
+        width: var(--diamond-side);
+        height: var(--diamond-side);
+        margin-left: calc(var(--diamond-side) / -2);
+        border-radius: var(--diamond-round);
+        background: hsl(302deg 88% 71%);
+        transform: rotate(45deg);
+        animation: hero-diamond-shake var(--hero-nudge-loop, 5s) ease-in-out infinite;
+    }
+}
+
+@keyframes hero-diamond-shake {
+    0%, 10%  { transform: translate(0, 0) rotate(45deg); }
+    16%      { transform: translate(-0.8px, 0.7px) rotate(36deg); }
+    24%      { transform: translate(1px, 1.7px) rotate(53deg); }
+    32%      { transform: translate(-0.5px, 2px) rotate(42deg); }
+    40%      { transform: translate(0.3px, 2px) rotate(50deg); }
+    45%, 55% { transform: translate(0, 2px) rotate(48deg); }
+    61%      { transform: translate(0.8px, 1.4px) rotate(56deg); }
+    69%      { transform: translate(-1px, 0.4px) rotate(39deg); }
+    77%      { transform: translate(0.5px, 0) rotate(50deg); }
+    85%      { transform: translate(-0.3px, 0) rotate(43deg); }
+    90%, 100% { transform: translate(0, 0) rotate(45deg); }
+}
+
+@keyframes hero-ball-roll {
+    0.00% { transform: translateX(-0.00px) rotate(-0.00deg); }
+    10.00% { transform: translateX(-0.00px) rotate(-0.00deg); }
+    12.50% { transform: translateX(-0.13px) rotate(-0.41deg); }
+    15.00% { transform: translateX(-0.60px) rotate(-1.85deg); }
+    17.50% { transform: translateX(-1.54px) rotate(-4.76deg); }
+    20.00% { transform: translateX(-3.12px) rotate(-9.66deg); }
+    22.50% { transform: translateX(-5.34px) rotate(-16.55deg); }
+    25.00% { transform: translateX(-7.72px) rotate(-23.90deg); }
+    27.50% { transform: translateX(-9.70px) rotate(-30.05deg); }
+    30.00% { transform: translateX(-11.17px) rotate(-34.61deg); }
+    32.50% { transform: translateX(-12.23px) rotate(-37.87deg); }
+    35.00% { transform: translateX(-12.96px) rotate(-40.15deg); }
+    37.50% { transform: translateX(-13.46px) rotate(-41.70deg); }
+    40.00% { transform: translateX(-13.78px) rotate(-42.67deg); }
+    42.50% { transform: translateX(-13.95px) rotate(-43.20deg); }
+    45.00% { transform: translateX(-14.00px) rotate(-43.36deg); }
+    55.00% { transform: translateX(-14.00px) rotate(-43.36deg); }
+    57.50% { transform: translateX(-13.87px) rotate(-42.95deg); }
+    60.00% { transform: translateX(-13.40px) rotate(-41.51deg); }
+    62.50% { transform: translateX(-12.46px) rotate(-38.60deg); }
+    65.00% { transform: translateX(-10.88px) rotate(-33.70deg); }
+    67.50% { transform: translateX(-8.66px) rotate(-26.81deg); }
+    70.00% { transform: translateX(-6.28px) rotate(-19.46deg); }
+    72.50% { transform: translateX(-4.30px) rotate(-13.31deg); }
+    75.00% { transform: translateX(-2.83px) rotate(-8.75deg); }
+    77.50% { transform: translateX(-1.77px) rotate(-5.49deg); }
+    80.00% { transform: translateX(-1.04px) rotate(-3.21deg); }
+    82.50% { transform: translateX(-0.54px) rotate(-1.66deg); }
+    85.00% { transform: translateX(-0.22px) rotate(-0.69deg); }
+    87.50% { transform: translateX(-0.05px) rotate(-0.16deg); }
+    90.00% { transform: translateX(-0.00px) rotate(-0.00deg); }
+    100.00% { transform: translateX(-0.00px) rotate(-0.00deg); }
+}
+
+@keyframes hero-bar-lean {
+    0.00% { transform: translateY(0.00px) rotate(23.90deg); }
+    10.00% { transform: translateY(0.00px) rotate(23.90deg); }
+    12.50% { transform: translateY(0.08px) rotate(24.00deg); }
+    15.00% { transform: translateY(0.38px) rotate(24.35deg); }
+    17.50% { transform: translateY(1.00px) rotate(25.08deg); }
+    20.00% { transform: translateY(2.10px) rotate(26.33deg); }
+    22.50% { transform: translateY(3.81px) rotate(28.15deg); }
+    25.00% { transform: translateY(5.87px) rotate(30.22deg); }
+    27.50% { transform: translateY(7.81px) rotate(32.06deg); }
+    30.00% { transform: translateY(9.43px) rotate(33.52deg); }
+    32.50% { transform: translateY(10.69px) rotate(34.62deg); }
+    35.00% { transform: translateY(11.64px) rotate(35.43deg); }
+    37.50% { transform: translateY(12.31px) rotate(36.00deg); }
+    40.00% { transform: translateY(12.76px) rotate(36.37deg); }
+    42.50% { transform: translateY(13.00px) rotate(36.57deg); }
+    45.00% { transform: translateY(13.08px) rotate(36.63deg); }
+    55.00% { transform: translateY(13.08px) rotate(36.63deg); }
+    57.50% { transform: translateY(12.89px) rotate(36.48deg); }
+    60.00% { transform: translateY(12.23px) rotate(35.93deg); }
+    62.50% { transform: translateY(10.99px) rotate(34.88deg); }
+    65.00% { transform: translateY(9.09px) rotate(33.22deg); }
+    67.50% { transform: translateY(6.76px) rotate(31.08deg); }
+    70.00% { transform: translateY(4.59px) rotate(28.95deg); }
+    72.50% { transform: translateY(2.98px) rotate(27.28deg); }
+    75.00% { transform: translateY(1.89px) rotate(26.09deg); }
+    77.50% { transform: translateY(1.16px) rotate(25.26deg); }
+    80.00% { transform: translateY(0.66px) rotate(24.69deg); }
+    82.50% { transform: translateY(0.34px) rotate(24.31deg); }
+    85.00% { transform: translateY(0.14px) rotate(24.07deg); }
+    87.50% { transform: translateY(0.03px) rotate(23.94deg); }
+    90.00% { transform: translateY(0.00px) rotate(23.90deg); }
+    100.00% { transform: translateY(0.00px) rotate(23.90deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .hero-v2__sticker--bar,
+    .hero-v2__sticker--bar::after,
+    .hero-v2__sticker--dot {
+        animation: none;
+    }
+}
+
+/* ===== Project details on the card in focus ================================
+   The details no longer follow the cursor. When a card becomes the big one in
+   the carousel, after a short pause its name and one-line description come up
+   as plain text at the card's bottom-left corner. They go away as soon as
+   another card takes the centre.
+
+   The card itself is scaled up by asset/work-carousel.js, which would scale
+   the text with it; --work-card-scale (set by that script) is divided back
+   out, so the text is the same size on screen whatever the card's size.
+   Settings: --details-inset (distance from the card's corner),
+   --details-delay (pause before the text comes up) and --details-shade (how
+   dark the overlay along the card's bottom edge is). */
+#work-wall.is-carousel .work-card .work-card__meta {
+    --details-inset: 34px;
+    --details-delay: 0.4s;
+    --unscale: calc(1 / var(--work-card-scale, 1));
+    position: absolute;
+    top: auto;
+    right: auto;
+    left: calc(var(--details-inset) * var(--unscale));
+    bottom: calc(var(--details-inset) * var(--unscale));
+    z-index: 8;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+    width: max-content;
+    /* up to about half the card wide, so the lines have room to breathe */
+    max-width: min(440px, calc(100% * var(--work-card-scale, 1) * 0.56 - var(--details-inset)));
+    color: #fff;
+    pointer-events: none;
+    opacity: 1;
+    transform: scale(var(--unscale));
+    transform-origin: 0 100%;
+    transition: none;
+}
+
+#work-wall.is-carousel .work-card .work-card__marker,
+#work-wall.is-carousel .work-card[data-link] .work-card__title::after {
+    display: none;
+}
+
+#work-wall.is-carousel .work-card .work-card__title,
+#work-wall.is-carousel .work-card .work-card__desc {
+    display: block;
+    justify-self: auto;
+    max-width: 100%;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+    color: inherit;
+    text-shadow: none;
+    font-family: var(--font-sans);
+    letter-spacing: 0;
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+    /* resting state: hidden, a few px lower */
+    opacity: 0;
+    transform: translateY(6px);
+    /* leaving: quick, no wait */
+    transition: opacity 0.14s ease, transform 0.14s ease;
+    transition-delay: 0s;
+}
+
+#work-wall.is-carousel .work-card .work-card__title {
+    /* the serif the page headings use */
+    font-family: var(--font-serif);
+    font-size: 28px;
+    font-weight: var(--type-serif-display-weight, 400);
+    line-height: 1.15;
+    letter-spacing: -0.01em;
+    /* always one line: the name may run wider than the description's column */
+    white-space: nowrap;
+    max-width: none;
+}
+
+#work-wall.is-carousel .work-card .work-card__desc {
+    font-size: 16px;
+    font-weight: var(--type-weight-regular);
+    line-height: 1.35;
+}
+
+#work-wall.is-carousel .work-card .work-card__desc:empty {
+    display: none;
+}
+
+/* A black overlay rising from the card's bottom edge, the full width of the
+   card, behind the white text. It fades in and out with the text. */
+#work-wall.is-carousel .work-card {
+    --details-shade: 0.72;
+}
+
+#work-wall.is-carousel .work-card::after {
+    background: linear-gradient(
+        to top,
+        rgba(0, 0, 0, var(--details-shade)) 0%,
+        rgba(0, 0, 0, calc(var(--details-shade) * 0.75)) 16%,
+        rgba(0, 0, 0, calc(var(--details-shade) * 0.32)) 32%,
+        rgba(0, 0, 0, 0) 50%
+    );
+    opacity: 0;
+    transition: opacity 0.14s ease;
+}
+
+#work-wall.is-carousel .work-card.is-focused::after {
+    opacity: 1;
+    transition: opacity 0.5s ease 0.4s;
+}
+
+/* In focus: after the pause the name comes up, then the description. */
+#work-wall.is-carousel .work-card.is-focused .work-card__title,
+#work-wall.is-carousel .work-card.is-focused .work-card__desc {
+    opacity: 1;
+    transform: translateY(0);
+    transition:
+        opacity 0.3s ease,
+        transform 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+    transition-delay: var(--details-delay);
+}
+
+#work-wall.is-carousel .work-card.is-focused .work-card__desc {
+    opacity: 0.94;
+    transition-delay: calc(var(--details-delay) + 0.1s);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    #work-wall.is-carousel .work-card .work-card__title,
+    #work-wall.is-carousel .work-card .work-card__desc {
+        transform: none;
+    }
+}
+
+/* ===== The big project card is lifted ======================================
+   The card in the centre of the carousel casts a soft shadow, so it reads as
+   raised above the row; the cards beside it are faded back instead of blurred
+   (SIDE_OPACITY in asset/work-carousel.js). The shadow eases in and out as
+   cards take and leave the centre. Sizes are in the card's own pixels, so the
+   shadow grows with the card. */
+body #work-wall.is-carousel .work-card {
+    transition: box-shadow 0.45s ease;
+}
+
+body #work-wall.is-carousel .work-card.is-focused {
+    /* a wide, even glow of shadow on all four sides, sitting only slightly
+       lower than the card, plus a tight one that keeps the edge defined */
+    box-shadow:
+        0 8px 64px 4px rgba(16, 22, 38, 0.24),
+        0 2px 12px rgba(16, 22, 38, 0.10);
+}
+
+/* ===== Corner notes ========================================================
+   The visitor's city and country code (bottom left) and local time (bottom
+   right), built in script.js ("Corner notes"). Small, pinned to the bottom of
+   the window, and lined up with the page's own side padding (the same edges
+   as the navbar and the content column). They fade out while the page scrolls
+   and return when it rests. */
+.corner-note {
+    /* the page's side padding: the gutter, plus the centring margin once the
+       window is wider than the 1440px content column */
+    --corner-side: max(var(--layout-gutter), calc((100vw - 1440px) / 2 + var(--layout-gutter)));
+    --corner-bottom: 24px;
+    position: fixed;
+    bottom: var(--corner-bottom);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    z-index: 900;
+    /* DM Mono (loaded with the other Google fonts in each page's <head>),
+       the same monospace the analytics page uses */
+    font-family: 'DM Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+    font-size: 12px;
+    font-weight: 400;
+    line-height: 1;
+    letter-spacing: -0.01em;
+    white-space: nowrap;
+    color: var(--text-primary);   /* the site's text black; near-white in dark mode */
+    pointer-events: none;
+    user-select: none;
+    --corner-dim: 0.45;           /* how strong the notes are at rest (1 = full black) */
+    opacity: var(--corner-dim);
+    transition: opacity 0.5s ease 0.1s;
+}
+
+.corner-note--left { left: var(--corner-side); }
+.corner-note--right { right: var(--corner-side); }
+
+/* the filled pin / clock in front of the text, in the text colour */
+.corner-note__icon {
+    flex: none;
+    width: 12px;
+    height: 12px;
+    display: block;
+}
+
+/* Scrolling (or the footer is on screen): out quickly, back in gently. */
+.corner-note.is-hidden,
+.corner-note.is-empty,
+html.hero-intro .corner-note {
+    opacity: 0;
+    transition: opacity 0.18s ease;
+}
+
+/* Not on phones for now. */
+@media (max-width: 768px) {
+    .corner-note { display: none; }
+}
+
+/* ===== Work card prototypes (asset/work-prototypes.js) ======================
+   A coded copy of a card's phone screen that fades in exactly over the still
+   image once the card has been held in the centre, plays a short animation,
+   and fades back out when the card leaves.
+
+   .work-proto          the frame: same place and size as the still image
+   .work-proto__screen  the screen itself, laid out at its design size
+                        (--proto-w x --proto-h) and scaled to the frame by
+                        --proto-scale, which the script keeps up to date */
+#work-wall.is-carousel .work-card .work-proto {
+    position: absolute;
+    top: 11.6%;
+    left: 50%;
+    width: 44%;
+    transform: translateX(-50%);
+    z-index: 6;                 /* above the still image (5), below the shade and text */
+    pointer-events: none;
+    user-select: none;
+    opacity: 0;
+    transition: opacity 0.38s ease;
+    /* cut to the still image's outline (the image is set by the script) */
+    -webkit-mask-size: 100% 100%;
+    mask-size: 100% 100%;
+    -webkit-mask-repeat: no-repeat;
+    mask-repeat: no-repeat;
+}
+
+#work-wall.is-carousel .work-card .work-proto.is-on {
+    opacity: 1;
+}
+
+.work-proto__screen {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: var(--proto-w);
+    height: var(--proto-h);
+    overflow: hidden;
+    background: #fff;
+    border-radius: 30px 30px 0 0;   /* fallback; the frame's mask gives the real corner shape */
+    transform: scale(var(--proto-scale, 1));
+    transform-origin: 0 0;
+}
+
+/* ----- Card 1: Zapp Account home (Figma node 1556:70151) --------------------
+   Positions are the design's own, in px on the 360px-wide screen. */
+.zapp,
+.zapp * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
+
+.zapp {
+    position: absolute;
+    inset: 0;
+    font-family: 'Inter', system-ui, sans-serif;
+    font-style: normal;
+    letter-spacing: 0;
+    text-align: left;
+    color: #161b21;
+    -webkit-font-smoothing: antialiased;
+}
+
+.zapp img {
+    display: block;
+    max-width: none;
+}
+
+/* soft blue panel behind the balance */
+.zapp-head {
+    position: absolute;
+    left: 7px;
+    top: -159px;
+    width: 346px;
+    height: 464px;
+    border-radius: 40px;
+    background: linear-gradient(to bottom, rgba(234, 246, 255, 0) 53.049%, rgba(234, 246, 255, 0.7) 76.699%);
+}
+
+/* two sine waves behind the balance; drawn and moved by the script */
+.zapp-waves {
+    position: absolute;
+    left: 7px;
+    top: 163px;
+    overflow: hidden;
+}
+
+/* status bar */
+.zapp-time {
+    position: absolute;
+    left: 19.89px;
+    top: 16px;
+    width: 54px;
+    font: 600 15px/18px -apple-system, 'SF Pro Text', 'Inter', sans-serif;
+    letter-spacing: -0.165px;
+    text-align: center;
+    color: #000;
+}
+
+.zapp-status { position: absolute; right: 14.5px; top: 18.25px; }
+
+/* header */
+.zapp-back { position: absolute; left: 27px; top: 67.5px; }
+.zapp-logo { position: absolute; left: 116.27px; top: 64px; }
+
+.zapp-reward {
+    position: absolute;
+    left: 289.01px;
+    top: 62px;
+    height: 29px;
+    padding: 0 10px 0 7px;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    border-radius: 20px;
+    background: #ffeecd;
+    box-shadow: 0 0 0 1.5px #eed3bf;
+    font: 700 16px/1.2 'Inter', sans-serif;
+    color: #875c34;
+}
+
+/* balance: "₹" + one rolling column per digit (built by the script) */
+.zapp-amount {
+    position: absolute;
+    left: 176.84px;
+    top: 129px;
+    height: 32px;
+    display: flex;
+    align-items: flex-start;
+    transform: translateX(-50%);
+    font-weight: 800;
+    font-size: 28px;
+    line-height: 32px;
+    white-space: nowrap;
+}
+
+.zapp-amount__int,
+.zapp-amount__dec {
+    display: flex;
+}
+
+.zapp-amount__dec {
+    position: relative;
+    top: 2.9px;                 /* puts the smaller decimals on the same baseline */
+    font-size: 20px;
+    color: rgba(34, 79, 114, 0.35);
+}
+
+.zapp-digit {
+    display: block;
+    height: 32px;
+    overflow-x: visible;
+    overflow-y: clip;
+}
+
+.zapp-digit__strip {
+    display: flex;
+    flex-direction: column;
+    will-change: transform;
+}
+
+.zapp-digit__cell {
+    display: flex;
+    justify-content: center;
+    height: 32px;
+}
+
+/* Add Money */
+.zapp-add {
+    position: absolute;
+    left: 106.83px;
+    top: 173px;
+    width: 147px;
+    height: 40px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    border-radius: 24px;
+    background: #224f72;
+    font: 700 14px/20px 'Inter', sans-serif;
+    color: #fff;
+    white-space: nowrap;
+}
+
+/* the finger's touch mark on the button (only seen during the tap) */
+.zapp-touch {
+    position: absolute;
+    left: 57%;
+    top: 56%;
+    width: 34px;
+    height: 34px;
+    margin: -17px 0 0 -17px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.36);
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.5);
+    opacity: 0;
+}
+
+.zapp-autoload {
+    position: absolute;
+    left: 90.33px;
+    top: 223px;
+    width: 180px;
+    height: 26px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    font: 700 12px/20px 'Inter', sans-serif;
+    color: #224f72;
+    white-space: nowrap;
+}
+
+/* three main actions */
+.zapp-actions {
+    position: absolute;
+    left: 46.35px;
+    top: 280.1px;               /* 2.5px lower than the design file, to sit exactly on the still image */
+    display: flex;
+    gap: 24px;
+}
+
+.zapp-action {
+    position: relative;
+    width: 73px;
+    height: 88px;
+}
+
+.zapp-tile {
+    position: absolute;
+    left: 12.5px;
+    top: 0;
+    width: 48px;
+    height: 48px;
+    border-radius: 16px;
+    box-shadow: 0 0 0 6px #fff;
+}
+
+.zapp-tile--box {
+    background: #e4f3ff;
+    border: 2px solid #c4e6ff;
+    box-shadow: 0 0 0 6px #fff, 0 6px 27px 6px rgba(22, 27, 33, 0.04);
+}
+
+.zapp-tile__scan { position: absolute; left: -29px; top: -23px; }
+.zapp-tile__send { position: absolute; left: 50%; top: 50%; margin: -10.5px 0 0 -7.5px; transform: translateX(-1.01px) rotate(45deg); }
+.zapp-tile__transfer { position: absolute; left: 50%; top: 50%; margin: -12px 0 0 -12px; transform: translateX(0.3px); }
+
+.zapp-badge {
+    position: absolute;
+    left: 50%;
+    top: -7.01px;
+    height: 16px;
+    padding: 0 4px;
+    transform: translateX(-50%);
+    border-radius: 5px;
+    background: #d9f7ee;
+    box-shadow: inset 0 0 0 1px #aee5d5;
+    font: 600 9px/16px 'Inter', sans-serif;
+    text-transform: uppercase;
+    white-space: nowrap;
+    color: #406d60;
+}
+
+.zapp-action__label {
+    position: absolute;
+    left: 0;
+    top: 56px;
+    width: 73px;
+    font: 600 12px/16px 'Inter', sans-serif;
+    text-align: center;
+    color: #434343;
+}
+
+/* tip */
+.zapp-tip__arrow { position: absolute; left: 72.71px; top: 375.99px; }
+
+.zapp-tip {
+    position: absolute;
+    left: 23.72px;
+    top: 386px;
+    width: 310px;
+    height: 54px;
+    padding: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    border-radius: 16px;
+    background: #d9f7ee;
+}
+
+.zapp-tip__icon { flex: none; }
+
+.zapp-tip__text {
+    width: 236px;
+    font: 500 12px/1.4 'Inter', sans-serif;
+    color: #406d60;
+}
+
+.zapp-tip__text b { font-weight: 700; }
+
+/* quick actions */
+.zapp-quick {
+    position: absolute;
+    left: 22.01px;
+    top: 464.48px;
+    width: 316px;
+    padding: 0 4px;
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+}
+
+.zapp-quick__item {
+    width: 54px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    font: 500 12px/16px 'Inter', sans-serif;
+    text-align: center;
+    white-space: nowrap;
+    color: #224f72;
+}
+
+.zapp-quick__tile {
+    position: relative;
+    flex: none;
+    width: 56px;
+    height: 48px;
+    overflow: hidden;
+    border-radius: 16px;
+    background: #e4f3ff;
+    box-shadow: 0 4px 18px rgba(22, 27, 33, 0.04);
+}
+
+.zapp-quick__tile img { position: absolute; }
+.zapp-quick__history { left: 18.57px; top: 14.13px; }
+.zapp-quick__tap { transform: rotate(90deg); }
+.zapp-quick__tap--1 { left: 23.83px; top: 20.52px; }
+.zapp-quick__tap--2 { left: 21.83px; top: 21.02px; }
+.zapp-quick__tap--3 { left: 18.84px; top: 21.52px; }
+.zapp-quick__card { left: 17.65px; top: 15.51px; }
+.zapp-quick__manage { left: 18.65px; top: 13.48px; }

@@ -13,16 +13,16 @@
     <link rel="canonical" href="https://adityaaa.com/play.html">
     <link rel="icon" type="image/png" href="https://cdn.jsdelivr.net/gh/Aaditxn13/Portfolio---2026@070103a24eed226e60226dc6c6e9841e851bc65a/asset/favicon.png?v=blue-logo-1">
     <link rel="preload" href="https://cdn.jsdelivr.net/gh/Aaditxn13/Portfolio---2026@070103a24eed226e60226dc6c6e9841e851bc65a/asset/fonts/ExposureTrial-10.otf" as="font" type="font/otf" crossorigin>
-    <link rel="stylesheet" href="style.css?v=phones-2">
+    <link rel="stylesheet" href="style.css?v=proto-5">
     <!-- Premium Web Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link
-        href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,200..800&family=Inter:ital,wght@0,100..900;1,100..900&family=Libre+Caslon+Text:ital,wght@0,400;0,700;1,400&family=Patrick+Hand&family=Playfair+Display:ital,wght@0,400..900;1,400..900&display=swap"
+        href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,200..800&family=Inter:ital,wght@0,100..900;1,100..900&family=Libre+Caslon+Text:ital,wght@0,400;0,700;1,400&family=Patrick+Hand&family=Playfair+Display:ital,wght@0,400..900;1,400..900&family=DM+Mono:wght@400;500&display=swap"
         rel="stylesheet"
         media="print"
         onload="this.media='all'">
-    <noscript><link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,200..800&family=Inter:ital,wght@0,100..900;1,100..900&family=Libre+Caslon+Text:ital,wght@0,400;0,700;1,400&family=Patrick+Hand&family=Playfair+Display:ital,wght@0,400..900;1,400..900&display=swap" rel="stylesheet"></noscript>
+    <noscript><link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,200..800&family=Inter:ital,wght@0,100..900;1,100..900&family=Libre+Caslon+Text:ital,wght@0,400;0,700;1,400&family=Patrick+Hand&family=Playfair+Display:ital,wght@0,400..900;1,400..900&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet"></noscript>
     <!-- GSAP for animations -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.7/gsap.min.js" defer></script>
 </head>
@@ -357,7 +357,8 @@
                             <feColorMatrix type="matrix" values="0 0 0 0 0.988235 0 0 0 0 0.941176 0 0 0 0 0.996078 0 0 0 1 0" />
                             <feBlend mode="normal" in2="effect1_innerShadow_1562_70504" result="effect2_innerShadow_1562_70504" />
                         </filter>
-                        <filter id="playMascotEyeInner" x="26" y="33" width="33" height="15" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+                        <!-- Region is padded well beyond the eyes so the pupils are never clipped as they look around (they travel ~2.4 units). -->
+                        <filter id="playMascotEyeInner" x="20" y="26" width="45" height="29" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
                             <feFlood flood-opacity="0" result="BackgroundImageFix" />
                             <feBlend mode="normal" in="SourceGraphic" in2="BackgroundImageFix" result="shape" />
                             <feColorMatrix in="SourceAlpha" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0" result="hardAlpha" />
@@ -382,7 +383,8 @@
     </main>
 
     <script src="asset/analytics.js?v=analytics-1" defer></script>
-    <script src="script.js?v=edge-blur-1" defer></script>
+    <script src="asset/scroll-sound.js?v=11"></script>
+    <script src="script.js?v=corner-7" defer></script>
     <script src="asset/lazy-load.js?v=first-load-4" defer></script>
 
 </body>

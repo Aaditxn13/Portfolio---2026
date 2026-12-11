@@ -28,13 +28,28 @@
     const PARALLAX_X = 0.12;
     const PARALLAX_Y = 0.06;
 
+    // Corner radius of the card backgrounds, in CSS px at the card's normal
+    // size (0 = sharp corners). Keep it equal to the cards' CSS border-radius
+    // (#work-wall.is-carousel .work-card in style.css).
+    const CARD_RADIUS = 6;
+
     const cardVertexShader = /* glsl */ `
+        uniform vec2 uPlaneSizePx;  // card size on screen before the tilt
+        uniform float uTilt;        // rotateY in radians (CSS sign convention)
+        uniform float uPerspective; // CSS perspective distance in px
+
         varying vec2 vUv;
         varying vec2 vScreenSpaceUv;
 
         void main() {
             vUv = uv;
-            vec4 modelViewPosition = modelViewMatrix * vec4(position, 1.0);
+            // Same maths as CSS perspective(P) rotateY(a) about the card's
+            // centre, so the plane takes the tilted card's shape.
+            float xPx = position.x * uPlaneSizePx.x;
+            float depth = -xPx * sin(uTilt);
+            float k = uPerspective / (uPerspective - depth);
+            vec3 tilted = vec3(position.x * cos(uTilt) * k, position.y * k, 0.0);
+            vec4 modelViewPosition = modelViewMatrix * vec4(tilted, 1.0);
             vec4 projectedPosition = projectionMatrix * modelViewPosition;
             vScreenSpaceUv = (projectedPosition.xy / projectedPosition.w) * 0.5 + 0.5;
             gl_Position = projectedPosition;
@@ -51,6 +66,8 @@
         uniform float uCornerRadius;
         uniform vec2 uParallax;   // per-card image offset from its screen position
         uniform float uZoom;      // image zoom, leaves room for the parallax shift
+        uniform float uBlur;      // out-of-focus blur in screen px (0 = sharp)
+        uniform float uOpacity;   // 1 = solid; lower for the cards beside the big one
 
         varying vec2 vUv;
         varying vec2 vScreenSpaceUv;
@@ -103,6 +120,35 @@
             return min(max(q.x, q.y), 0.0) + length(max(q, 0.0)) - r;
         }
 
+        // The card image, sharp or out of focus. Blur = a small disc of taps,
+        // each read from a smaller copy of the image (mip level) so the taps
+        // blend into a smooth blur. The mip level is picked from the card's
+        // own smooth UVs, not from the glass-column UVs, which jump at every
+        // column edge and would leave soft seams.
+        vec3 sampleImage(vec2 uv) {
+            #ifdef USE_LOD_BLUR
+                vec2 gx = dFdx(vUv) / uZoom;
+                vec2 gy = dFdy(vUv) / uZoom;
+                if (uBlur < 0.05) return textureGrad(uImage, uv, gx * 0.75, gy * 0.75).rgb;
+                float radiusPx = uBlur * 2.0;
+                vec2 pxToUv = 1.0 / (uSizePx * uZoom);
+                float spread = max(1.0, radiusPx * 0.55);
+                vec3 acc = textureGrad(uImage, uv, gx * spread, gy * spread).rgb;
+                float total = 1.0;
+                for (int i = 0; i < 12; i++) {
+                    float f = (float(i) + 0.5) / 12.0;
+                    float angle = float(i) * 2.39996323;
+                    vec2 offset = vec2(cos(angle), sin(angle)) * sqrt(f) * radiusPx * pxToUv;
+                    float w = exp(-2.0 * f);
+                    acc += textureGrad(uImage, uv + offset, gx * spread, gy * spread).rgb * w;
+                    total += w;
+                }
+                return acc / total;
+            #else
+                return texture2D(uImage, uv).rgb;
+            #endif
+        }
+
         void main() {
             vec2 uv = vUv;
 
@@ -127,13 +173,9 @@
             //    card sits on screen, so it drifts slower than the card.
             vec2 finalUv = (uv - 0.5) / uZoom + 0.5 + uParallax + displacement;
 
-            vec3 color = texture2D(uImage, finalUv).rgb;
+            vec3 color = sampleImage(finalUv);
 
-            // 3. Soft inner rim — lift edges 5% toward white to read as glass.
-            float borderX = smoothstep(0.0, 0.015, vUv.x) * smoothstep(1.0, 0.985, vUv.x);
-            float borderY = smoothstep(0.0, 0.015, vUv.y) * smoothstep(1.0, 0.985, vUv.y);
-            float border  = 1.0 - (borderX * borderY);
-            color = mix(color, vec3(1.0), border * 0.05);
+            // (No rim: the card edge is left clean, with no lighter stroke.)
 
             // 4. Rounded-corner alpha mask centered on boundary (no halo).
             //    Inside the rounded box coverage = 1.0, fading to 0.0 at corners.
@@ -144,7 +186,8 @@
 
             // 5. Premultiplied output at full strength — the shader IS the card,
             //    not an overlay, so we paint at coverage alpha (1.0 inside).
-            gl_FragColor = vec4(color * coverage, coverage);
+            float alpha = coverage * uOpacity;
+            gl_FragColor = vec4(color * alpha, alpha);
         }
     `;
 
@@ -181,7 +224,10 @@
         const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, -10, 10);
         camera.position.z = 1;
 
-        const planeGeometry = new THREE.PlaneGeometry(1, 1);
+        // Subdivided across so the tilt (see the vertex shader) bends the image
+        // smoothly instead of creasing along a diagonal.
+        const planeGeometry = new THREE.PlaneGeometry(1, 1, 32, 1);
+        const lodBlur = !!renderer.capabilities.isWebGL2;
         const textureLoader = new THREE.TextureLoader();
 
         const mouse = new THREE.Vector2(0.5, 0.5);
@@ -219,7 +265,10 @@
             );
             texture.wrapS = THREE.ClampToEdgeWrapping;
             texture.wrapT = THREE.ClampToEdgeWrapping;
-            texture.minFilter = THREE.LinearFilter;
+            // WebGL2: keep smaller copies of the image (mipmaps) for the
+            // out-of-focus blur. WebGL1: plain sampling, no background blur.
+            texture.minFilter = lodBlur ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter;
+            texture.generateMipmaps = lodBlur;
             texture.magFilter = THREE.LinearFilter;
 
             const material = new THREE.ShaderMaterial({
@@ -232,11 +281,22 @@
                     uTime:         { value: 0 },
                     uAspectRatio:  { value: 1 },
                     uSizePx:       { value: new THREE.Vector2(100, 100) },
-                    uCornerRadius: { value: 8 },
+                    uPlaneSizePx:  { value: new THREE.Vector2(100, 100) },
+                    uTilt:         { value: 0 },
+                    uPerspective:  { value: 1200 },
+                    uCornerRadius: { value: CARD_RADIUS },
                     uParallax:     { value: new THREE.Vector2(0, 0) },
-                    uZoom:         { value: PARALLAX_ZOOM }
+                    uZoom:         { value: PARALLAX_ZOOM },
+                    uBlur:         { value: 0 },
+                    uOpacity:      { value: 1 }
                 },
+                defines: lodBlur ? { USE_LOD_BLUR: 1 } : {},
                 transparent: true,
+                // The shader's colour is already multiplied by its edge
+                // coverage. Without this flag it is multiplied a second time
+                // when blended, which darkens the soft edge pixels into a
+                // thin grey outline around every card.
+                premultipliedAlpha: true,
                 depthTest: false,
                 depthWrite: false
             });
@@ -255,9 +315,12 @@
         let canvasW = 0;
         let canvasH = 0;
         let layoutDirty = true;
+        let inView = true;
 
+        // The canvas can be larger than the card row (the carousel stretches it
+        // over the whole pinned area), so everything is measured against it.
         function resize() {
-            const rect = container.getBoundingClientRect();
+            const rect = canvas.getBoundingClientRect();
             const w = Math.max(1, Math.round(rect.width));
             const h = Math.max(1, Math.round(rect.height));
             if (w === canvasW && h === canvasH) return;
@@ -281,18 +344,41 @@
         }
 
         function layoutMeshes() {
-            const containerRect = container.getBoundingClientRect();
+            const containerRect = canvas.getBoundingClientRect();
             const vw = window.innerWidth || 1;
             const vh = window.innerHeight || 1;
             cardData.forEach((d) => {
-                const r = d.card.getBoundingClientRect();
+                // asset/work-carousel.js publishes each card's pose (offset,
+                // scale, tilt). With a tilt the card's bounding box is no
+                // longer its shape, so build the rect from layout + pose.
+                const pose = d.card.__workPose;
+                let r;
+                if (pose && d.card.offsetParent) {
+                    const parentRect = d.card.offsetParent.getBoundingClientRect();
+                    const w = d.card.offsetWidth * pose.scale;
+                    const h = d.card.offsetHeight * pose.scale;
+                    const mx = parentRect.left + d.card.offsetLeft + d.card.offsetWidth / 2 + pose.tx;
+                    const my = parentRect.top + d.card.offsetTop + d.card.offsetHeight / 2 + pose.ty;
+                    r = { left: mx - w / 2, top: my - h / 2, width: w, height: h };
+                } else {
+                    r = d.card.getBoundingClientRect();
+                }
                 if (!r.width || !r.height) return;
                 // DOM origin top-left → Three world center-origin Y-up.
                 const cx = (r.left - containerRect.left) + r.width / 2 - canvasW / 2;
                 const cy = -((r.top - containerRect.top) + r.height / 2 - canvasH / 2);
                 d.mesh.position.set(cx, cy, 0);
+                // CSS rotate() turns clockwise with Y down; Three's Y is up.
+                d.mesh.rotation.z = pose && pose.roll ? -pose.roll : 0;
                 d.mesh.scale.set(r.width, r.height, 1);
                 d.material.uniforms.uSizePx.value.set(r.width, r.height);
+                d.material.uniforms.uPlaneSizePx.value.set(r.width, r.height);
+                d.material.uniforms.uTilt.value = pose ? pose.tilt : 0;
+                d.material.uniforms.uPerspective.value = pose ? pose.perspective : 1200;
+                d.material.uniforms.uBlur.value = pose && pose.blur ? pose.blur : 0;
+                d.material.uniforms.uOpacity.value = pose && pose.opacity != null ? pose.opacity : 1;
+                // Corner radius follows the card when it is scaled up.
+                d.material.uniforms.uCornerRadius.value = CARD_RADIUS * (r.width / (d.card.offsetWidth || r.width));
                 // -1 … 1 across the viewport → UV offset within the zoom margin.
                 const nx = Math.max(-1, Math.min(1, ((r.left + r.width / 2) - vw / 2) / vw));
                 const ny = Math.max(-1, Math.min(1, ((r.top + r.height / 2) - vh / 2) / vh));
@@ -300,12 +386,22 @@
             });
         }
 
-        window.addEventListener('work-carousel:move', () => { layoutDirty = true; });
+        // The carousel has just moved the cards (it sends this right after
+        // writing their new positions). Redraw now, in the same frame, so the
+        // artwork never trails one frame behind its card: trailing showed as
+        // a sliver of page between the card's edge and its image while the
+        // cards were moving.
+        window.addEventListener('work-carousel:move', () => {
+            if (!inView || !canvasW) { layoutDirty = true; return; }
+            layoutMeshes();
+            layoutDirty = false;
+            renderer.render(scene, camera);
+        });
         window.addEventListener('scroll', () => { layoutDirty = true; }, { passive: true });
 
         function onPointerMove(e) {
             if (!inView) return;
-            const rect = container.getBoundingClientRect();
+            const rect = canvas.getBoundingClientRect();
             const nx = (e.clientX - rect.left) / Math.max(1, rect.width);
             const ny = 1 - (e.clientY - rect.top) / Math.max(1, rect.height);
             targetVelocity.x = nx - targetMouse.x;
@@ -321,6 +417,7 @@
                 layoutDirty = true;
             });
             ro.observe(container);
+            ro.observe(canvas);
             cards.forEach(card => ro.observe(card));
         }
         window.addEventListener('resize', () => {
@@ -332,7 +429,6 @@
         }
         resize();
 
-        let inView = true;
         let rafId = 0;
         if ('IntersectionObserver' in window) {
             const io = new IntersectionObserver((entries) => {

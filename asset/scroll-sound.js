@@ -10,6 +10,12 @@
 //   window.PortfolioSound.pen({ volume, duration, strokes, gap }) pen on paper: a
 //                                                         band-passed noise swoosh; several
 //                                                         short strokes read as writing
+//   window.PortfolioSound.click({ volume, pitch, release }) old-mouse click; release
+//                                                         is the softer button-up click
+//   window.PortfolioSound.haptic({ volume, weight })      a tactile "tock", the sound
+//                                                         a phone's haptic tap makes;
+//                                                         weight 0 = light tick,
+//                                                         1 = firm, heavier knock
 //   window.PortfolioSound.marimba({ volume, step, chord }) soft wooden mallet note on a
 //                                                         lower pentatonic; chord adds
 //                                                         the note two steps up
@@ -35,8 +41,10 @@
         if (!ctx && Ctx) ctx = new Ctx();
         if (ctx && ctx.state === 'suspended') ctx.resume();
     }
-    ['pointerdown', 'keydown', 'wheel', 'touchstart'].forEach((type) => {
-        window.addEventListener(type, unlock, { passive: true });
+    // Only these count as a user gesture for audio (wheel and touchstart do
+    // not), so unlock on them, in the capture phase so it runs first.
+    ['pointerdown', 'pointerup', 'click', 'touchend', 'keydown'].forEach((type) => {
+        window.addEventListener(type, unlock, { capture: true, passive: true });
     });
 
     // Only play when the browser actually lets us.
@@ -233,5 +241,100 @@
         }
     }
 
-    window.PortfolioSound = { thud, tick, whoosh, blip, chime, marimba, pen };
+    // UI click, like an old mouse button: a sharp, dry plastic snap — a few ms
+    // of band-passed noise plus a tiny high resonance, no low body. Pass
+    // release: true for the quieter, higher click when the button comes up.
+    function click({ volume = 1, pitch = 1, release = false } = {}) {
+        // A click is always a direct user gesture, so if the context is still
+        // waking up, resume it and play as soon as it is running.
+        if (!ctx && Ctx) ctx = new Ctx();
+        if (!ctx) return;
+        if (ctx.state !== 'running') {
+            ctx.resume().then(() => click({ volume, pitch, release })).catch(() => {});
+            return;
+        }
+        const now = ctx.currentTime;
+        const out = output(volume * (release ? 0.55 : 1));
+        const p = pitch * (release ? 1.18 : 1);
+
+        const noise = ctx.createBufferSource();
+        noise.buffer = noiseBuffer(0.006, 2);
+        const band = ctx.createBiquadFilter();
+        band.type = 'bandpass';
+        band.frequency.value = 3600 * p;
+        band.Q.value = 2.2;
+        const snap = ctx.createGain();
+        snap.gain.value = 1.1;
+
+        const osc = ctx.createOscillator();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(2300 * p, now);
+        const ring = ctx.createGain();
+        ring.gain.setValueAtTime(0.0001, now);
+        ring.gain.exponentialRampToValueAtTime(0.18, now + 0.001);
+        ring.gain.exponentialRampToValueAtTime(0.0001, now + 0.018);
+
+        noise.connect(band).connect(snap).connect(out);
+        osc.connect(ring).connect(out);
+        noise.start(now);
+        osc.start(now);
+        osc.stop(now + 0.025);
+    }
+
+    // A haptic tap you can hear: what a phone's vibration motor sounds like
+    // when it fires once against a table. Very short and dry. Three parts:
+    //   - the knock: a sine that drops fast in pitch, sitting in the low-mids
+    //     (not sub-bass) so laptop and phone speakers can actually play it
+    //   - a quieter octave above it, for presence on small speakers
+    //   - the contact: a 3 ms click of filtered noise, so it has a clear start
+    // weight 0 = a light, higher tick (something lets go); weight 1 = a firm,
+    // lower knock (something lands and locks in).
+    function haptic({ volume = 1, weight = 1 } = {}) {
+        if (!ready()) return;
+        const w = Math.max(0, Math.min(1, weight));
+        const now = ctx.currentTime;
+        const out = output(volume);
+
+        const from = 430 - 170 * w;          // start of the pitch drop, Hz
+        const to = 215 - 85 * w;             // where it settles
+        const length = 0.034 + 0.03 * w;     // light = shorter
+
+        const osc = ctx.createOscillator();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(from * (1 + Math.random() * 0.03), now);
+        osc.frequency.exponentialRampToValueAtTime(to, now + length * 0.6);
+        const body = ctx.createGain();
+        body.gain.setValueAtTime(0.0001, now);
+        body.gain.exponentialRampToValueAtTime(0.62, now + 0.004);
+        body.gain.exponentialRampToValueAtTime(0.0001, now + length);
+
+        const over = ctx.createOscillator();
+        over.type = 'triangle';
+        over.frequency.setValueAtTime(from * 2, now);
+        over.frequency.exponentialRampToValueAtTime(to * 2, now + length * 0.5);
+        const overGain = ctx.createGain();
+        overGain.gain.setValueAtTime(0.0001, now);
+        overGain.gain.exponentialRampToValueAtTime(0.09, now + 0.002);
+        overGain.gain.exponentialRampToValueAtTime(0.0001, now + length * 0.55);
+
+        const noise = ctx.createBufferSource();
+        noise.buffer = noiseBuffer(0.004, 2);
+        const band = ctx.createBiquadFilter();
+        band.type = 'bandpass';
+        band.frequency.value = 1700 - 600 * w;     // kept low so the start is soft, not clicky
+        band.Q.value = 1.1;
+        const contact = ctx.createGain();
+        contact.gain.value = 0.16 + 0.06 * w;
+
+        osc.connect(body).connect(out);
+        over.connect(overGain).connect(out);
+        noise.connect(band).connect(contact).connect(out);
+        osc.start(now);
+        osc.stop(now + length + 0.02);
+        over.start(now);
+        over.stop(now + length + 0.02);
+        noise.start(now);
+    }
+
+    window.PortfolioSound = { thud, tick, whoosh, blip, chime, marimba, pen, click, haptic };
 })();

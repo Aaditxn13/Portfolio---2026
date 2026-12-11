@@ -14,10 +14,7 @@ function applyStoredTheme() {
 
 applyStoredTheme();
 
-const FOOTER_GRASS_IFRAME_SRCS = {
-    light: 'https://aaditxn13.github.io/Portfolio---2026/asset/grass-footer-app/dist/index.html',
-    dark: 'https://aaditxn13.github.io/Portfolio---2026/asset/grass-footer-dark-app/dist/index.html'
-};
+const FOOTER_SCENE_SCRIPT = 'asset/footer-scene/footer-scene.js?v=7';
 
 function getCurrentThemeName() {
     return document.body.classList.contains('night-mode') ? 'dark' : 'light';
@@ -659,8 +656,8 @@ if (headerMount) {
     bindResumeModal();
 }
 
+
 const footerMounts = document.querySelectorAll('[data-site-footer]');
-const footerIframeSrc = FOOTER_GRASS_IFRAME_SRCS[getCurrentThemeName()];
 
 footerMounts.forEach(mount => {
     mount.innerHTML = `
@@ -738,18 +735,9 @@ footerMounts.forEach(mount => {
                         fetchpriority="low"
                         data-loader-skip="true"
                     >
-                    <iframe
-                        class="footer-grass-scene__overlay"
-                        data-footer-overlay
-                        data-loader-skip="true"
-                        data-src-light="${FOOTER_GRASS_IFRAME_SRCS.light}"
-                        data-src-dark="${FOOTER_GRASS_IFRAME_SRCS.dark}"
-                        data-current-theme="${getCurrentThemeName()}"
-                        data-src="${footerIframeSrc}"
-                        title="Animated grass and robot"
-                        scrolling="no"
-                        tabindex="-1"
-                    ></iframe>
+                    <!-- Native grass + robot scene (asset/footer-scene/footer-scene.js),
+                         mounted when the footer comes near the viewport. -->
+                    <div class="footer-grass-scene__overlay footer-scene" data-footer-overlay data-paused="true" aria-hidden="true"></div>
                     <p class="footer-meta-copy">
                         Made with procrastination, overthinking and Claude over the weekends <span aria-hidden="true">🌈</span>
                     </p>
@@ -905,166 +893,105 @@ footerMounts.forEach(mount => {
     else window.addEventListener('load', startSequence, { once: true });
 })();
 
+// Footer grass + robot scene. The scene itself is built by
+// asset/footer-scene/footer-scene.js (loaded on demand); this mounts it for
+// the current theme when the footer nears the viewport, pauses its animations
+// while it is off screen or the tab is hidden, and feeds the pointer position
+// to the robot's nudge (--mouse-x / --mouse-y, each -1 … 1).
 (function initFooterGrassSceneMotion() {
     const scenes = Array.from(document.querySelectorAll('[data-footer-grass-scene]'));
     if (!scenes.length) return;
 
-    const reducedMotion = window.matchMedia
-        ? window.matchMedia('(prefers-reduced-motion: reduce)')
-        : { matches: false };
+    const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const finePointer = window.matchMedia ? window.matchMedia('(pointer: fine)') : { matches: true };
 
-    if (reducedMotion.matches) {
-        return;
-    }
-
-    const prefersFinePointer = window.matchMedia
-        ? window.matchMedia('(pointer: fine)')
-        : { matches: true };
-
-    function getSceneIframe(scene) {
-        return scene.querySelector('[data-footer-overlay]');
-    }
-
-    function isSceneEngaged(scene) {
-        return scene.dataset.footerVisible === 'true' || scene.dataset.footerPointerInside === 'true';
-    }
-
-    function getSceneActiveState(scene) {
-        return isSceneEngaged(scene) && document.visibilityState === 'visible';
-    }
-
-    function getFooterIframeSrc(iframe, theme) {
-        return theme === 'dark'
-            ? (iframe.dataset.srcDark || iframe.dataset.src)
-            : (iframe.dataset.srcLight || iframe.dataset.src);
-    }
-
-    function postSceneState(scene) {
-        const iframe = getSceneIframe(scene);
-        if (!iframe?.contentWindow) return;
-        iframe.contentWindow.postMessage({
-            type: 'footer-scene-state',
-            active: getSceneActiveState(scene)
-        }, window.location.origin);
-    }
-
-    function syncSceneState(scene) {
-        postSceneState(scene);
-        requestAnimationFrame(() => postSceneState(scene));
-    }
-
-    function ensureFooterIframeLoaded(scene) {
-        const iframe = getSceneIframe(scene);
-        if (!iframe) return;
-        const theme = scene.dataset.footerTheme || getCurrentThemeName();
-        const nextSrc = getFooterIframeSrc(iframe, theme);
-        if (!nextSrc) return;
-
-        const currentSrc = iframe.getAttribute('src');
-        if (!currentSrc) {
-            iframe.dataset.currentTheme = theme;
-            iframe.setAttribute('src', nextSrc);
-            return;
+    let scriptPromise = null;
+    function loadSceneScript() {
+        if (window.FooterScene) return Promise.resolve();
+        if (!scriptPromise) {
+            scriptPromise = new Promise((resolve, reject) => {
+                const script = document.createElement('script');
+                script.src = FOOTER_SCENE_SCRIPT;
+                script.onload = resolve;
+                script.onerror = () => { scriptPromise = null; reject(new Error('footer scene failed to load')); };
+                document.head.appendChild(script);
+            });
         }
-
-        if (iframe.dataset.currentTheme !== theme && currentSrc !== nextSrc) {
-            iframe.dataset.currentTheme = theme;
-            iframe.setAttribute('src', nextSrc);
-        }
+        return scriptPromise;
     }
 
-    function syncSceneTheme(scene, nextTheme = getCurrentThemeName()) {
-        scene.dataset.footerTheme = nextTheme;
-        if (!isSceneEngaged(scene)) return;
-        ensureFooterIframeLoaded(scene);
-        syncSceneState(scene);
+    const hostOf = (scene) => scene.querySelector('[data-footer-overlay]');
+    const isEngaged = (scene) => scene.dataset.footerVisible === 'true' || scene.dataset.footerPointerInside === 'true';
+
+    function mountScene(scene) {
+        const host = hostOf(scene);
+        if (!host) return;
+        const theme = getCurrentThemeName();
+        loadSceneScript()
+            .then(() => window.FooterScene.mount(host, theme))
+            .catch(() => { /* the static grass image underneath still shows */ });
     }
 
-    function postPointer(scene, x, y) {
-        const iframe = getSceneIframe(scene);
-        if (!iframe?.contentWindow || !getSceneActiveState(scene)) return;
-        iframe.contentWindow.postMessage({
-            type: 'footer-pointer',
-            x,
-            y
-        }, window.location.origin);
-    }
-
-    function postPointerLeave(scene) {
-        const iframe = getSceneIframe(scene);
-        if (!iframe) return;
-        iframe.contentWindow?.postMessage({ type: 'footer-pointer-leave' }, window.location.origin);
+    function syncPaused(scene) {
+        const host = hostOf(scene);
+        if (!host) return;
+        const active = isEngaged(scene) && document.visibilityState === 'visible';
+        host.dataset.paused = active ? 'false' : 'true';
     }
 
     const visibilityObserver = typeof IntersectionObserver === 'function'
-        ? new IntersectionObserver(entries => {
-            entries.forEach(entry => {
+        ? new IntersectionObserver((entries) => {
+            entries.forEach((entry) => {
                 const scene = entry.target;
                 scene.dataset.footerVisible = entry.isIntersecting ? 'true' : 'false';
                 if (entry.isIntersecting) {
-                    ensureFooterIframeLoaded(scene);
-                    ensureFooterGrassBaseLoaded(scene.dataset.footerTheme || getCurrentThemeName());
+                    mountScene(scene);
+                    ensureFooterGrassBaseLoaded(getCurrentThemeName());
                     scene.querySelectorAll('img[data-src]:not(.footer-grass-scene__base)').forEach((img) => {
                         window.PortfolioLazyLoad?.applyLazyImg(img);
                     });
                 }
-                if (!entry.isIntersecting && scene.dataset.footerPointerInside !== 'true') {
-                    postPointerLeave(scene);
-                }
-                syncSceneState(scene);
+                syncPaused(scene);
             });
         }, { threshold: 0.08, rootMargin: '160px 0px' })
         : null;
 
-    scenes.forEach(scene => {
+    scenes.forEach((scene) => {
+        const host = hostOf(scene);
+        scene.dataset.footerVisible = visibilityObserver ? 'false' : 'true';
+        scene.dataset.footerPointerInside = 'false';
+        if (visibilityObserver) visibilityObserver.observe(scene);
+        else { mountScene(scene); syncPaused(scene); }
+
+        if (reducedMotion || !host) return;
+
+        // Pointer nudge, eased toward the pointer.
         let rafId = 0;
         let targetX = 0;
         let targetY = 0;
         let currentX = 0;
         let currentY = 0;
-        let lastSentX = Number.NaN;
-        let lastSentY = Number.NaN;
-
-        const iframe = getSceneIframe(scene);
-        scene.dataset.footerVisible = visibilityObserver ? 'false' : 'true';
-        scene.dataset.footerPointerInside = 'false';
-        scene.dataset.footerTheme = getCurrentThemeName();
-        if (!visibilityObserver) {
-            ensureFooterIframeLoaded(scene);
-            syncSceneState(scene);
-        }
-        iframe?.addEventListener('load', () => {
-            syncSceneState(scene);
-            postPointer(scene, currentX, currentY);
-        });
-        visibilityObserver?.observe(scene);
-
-        scene.addEventListener('pointerenter', () => {
-            scene.dataset.footerPointerInside = 'true';
-            ensureFooterIframeLoaded(scene);
-            syncSceneState(scene);
-        }, { passive: true });
 
         const paint = () => {
             rafId = 0;
             currentX += (targetX - currentX) * 0.12;
             currentY += (targetY - currentY) * 0.12;
-            if (Math.abs(lastSentX - currentX) > 0.002 || Math.abs(lastSentY - currentY) > 0.002) {
-                lastSentX = currentX;
-                lastSentY = currentY;
-                postPointer(scene, currentX, currentY);
-            }
+            host.style.setProperty('--mouse-x', currentX.toFixed(4));
+            host.style.setProperty('--mouse-y', currentY.toFixed(4));
             if (Math.abs(targetX - currentX) > 0.002 || Math.abs(targetY - currentY) > 0.002) {
                 rafId = requestAnimationFrame(paint);
             }
         };
+        const requestPaint = () => { if (!rafId) rafId = requestAnimationFrame(paint); };
 
-        const requestPaint = () => {
-            if (!rafId) rafId = requestAnimationFrame(paint);
-        };
+        scene.addEventListener('pointerenter', () => {
+            scene.dataset.footerPointerInside = 'true';
+            mountScene(scene);
+            syncPaused(scene);
+        }, { passive: true });
 
         scene.addEventListener('pointermove', (event) => {
-            if (!prefersFinePointer.matches || document.visibilityState !== 'visible') return;
+            if (!finePointer.matches || document.visibilityState !== 'visible') return;
             scene.dataset.footerPointerInside = 'true';
             const rect = scene.getBoundingClientRect();
             targetX = ((event.clientX - rect.left) / rect.width) * 2 - 1;
@@ -1076,23 +1003,17 @@ footerMounts.forEach(mount => {
             scene.dataset.footerPointerInside = 'false';
             targetX = 0;
             targetY = 0;
-            postPointerLeave(scene);
-            syncSceneState(scene);
+            syncPaused(scene);
             requestPaint();
         }, { passive: true });
     });
 
-    document.addEventListener('visibilitychange', () => {
-        scenes.forEach(scene => {
-            if (document.visibilityState !== 'visible') postPointerLeave(scene);
-            syncSceneState(scene);
-        });
-    });
+    document.addEventListener('visibilitychange', () => scenes.forEach(syncPaused));
 
     window.addEventListener('portfolio-theme-change', (event) => {
         const nextTheme = event.detail?.theme === 'dark' ? 'dark' : 'light';
         ensureFooterGrassBaseLoaded(nextTheme);
-        scenes.forEach(scene => syncSceneTheme(scene, nextTheme));
+        scenes.forEach((scene) => { if (isEngaged(scene)) mountScene(scene); });
     });
 })();
 
@@ -1649,7 +1570,6 @@ function setupHomeCardEditor() {
         toggle.textContent = active ? 'Done editing cards' : 'Edit project cards';
         if (active) {
             document.body.classList.remove('webgl-cards');
-            hideCursorTooltipNow();
             cursorDot.classList.remove('cursor-dot--hover');
         } else {
             applyAllHomeCardOverlays();
@@ -1838,19 +1758,12 @@ function setupHomeCardEditor() {
     });
 }
 
-// Create dynamic custom cursor label for the homepage project cards.
-const cursorLabel = document.createElement('div');
-cursorLabel.id = 'custom-cursor-label';
-cursorLabel.setAttribute('aria-hidden', 'true');
-document.body.appendChild(cursorLabel);
-
 // Orange cursor dot
 const cursorDot = document.createElement('div');
 cursorDot.classList.add('cursor-dot');
 document.body.appendChild(cursorDot);
 
 let dotX = 0, dotY = 0;
-let labelX = 0, labelY = 0;
 let cursorRaf = 0;
 
 function requestCursorPaint() {
@@ -1859,20 +1772,13 @@ function requestCursorPaint() {
         cursorRaf = 0;
         cursorDot.style.left = dotX + 'px';
         cursorDot.style.top = dotY + 'px';
-        if (cursorLabel.style.opacity !== '0' && isCursorTooltipOpen()) {
-            cursorLabel.style.left = labelX + 'px';
-            cursorLabel.style.top = labelY + 'px';
-        }
     });
 }
 
 document.addEventListener('mousemove', (e) => {
     dotX = e.clientX;
     dotY = e.clientY;
-    labelX = e.clientX;
-    labelY = e.clientY;
     requestCursorPaint();
-    updateCursorTooltipHover(e.clientX, e.clientY);
 });
 
 document.querySelectorAll('a, button, [role="button"], input, textarea, select, .work-card').forEach(el => {
@@ -1889,18 +1795,10 @@ document.querySelectorAll('.hero-v2__tag').forEach(el => {
     });
 });
 
-const CURSOR_TOOLTIP_SHOW_DELAY = 300;
-const CURSOR_TOOLTIP_HIDE_DELAY = 100;
-let cursorTooltipShowTimer = null;
-let cursorTooltipHideTimer = null;
-let cursorDescTimeout = null;
-let cursorTooltipPendingCard = null;
-let cursorTooltipVisibleCard = null;
+// The home project cards. (Their details used to follow the cursor in a label;
+// they now appear inside the card that is in focus, see ".work-card__meta" in
+// style.css.)
 const homeProjectCards = document.querySelectorAll('#work-wall .work-card');
-
-if (!homeProjectCards.length) {
-    cursorLabel.style.display = 'none';
-}
 
 function escapeHTML(value) {
     return String(value || '').replace(/[&<>"']/g, (char) => ({
@@ -1910,117 +1808,6 @@ function escapeHTML(value) {
         '"': '&quot;',
         "'": '&#39;'
     }[char]));
-}
-
-function setCursorTooltipContent(card) {
-    const title = card.getAttribute('data-title');
-    const desc = card.getAttribute('data-desc');
-    if (!title) return false;
-    cursorLabel.classList.remove('has-description');
-    cursorLabel.innerHTML = `
-        <span class="cursor-label__title">${escapeHTML(title)}</span>
-        ${desc ? `<span class="cursor-label__desc">${escapeHTML(desc)}</span>` : ''}
-    `;
-    return true;
-}
-
-function isCursorTooltipOpen() {
-    return cursorLabel.classList.contains('is-expanded');
-}
-
-function getHomeProjectCardAtPoint(x, y) {
-    const hit = document.elementFromPoint(x, y);
-    return hit?.closest?.('#work-wall .work-card') || null;
-}
-
-function hideCursorTooltipNow() {
-    clearTimeout(cursorTooltipShowTimer);
-    clearTimeout(cursorTooltipHideTimer);
-    clearTimeout(cursorDescTimeout);
-    cursorTooltipShowTimer = null;
-    cursorTooltipHideTimer = null;
-    cursorDescTimeout = null;
-    cursorTooltipPendingCard = null;
-    cursorTooltipVisibleCard = null;
-    cursorLabel.classList.remove('is-collapsing', 'is-expanded', 'has-description');
-    cursorLabel.style.opacity = '0';
-}
-
-function scheduleCursorTooltipHide() {
-    clearTimeout(cursorTooltipHideTimer);
-    cursorTooltipHideTimer = setTimeout(hideCursorTooltipNow, CURSOR_TOOLTIP_HIDE_DELAY);
-}
-
-function revealCursorTooltip(card) {
-    if (!card || homeCardEditorActive) return;
-    if (!setCursorTooltipContent(card)) return;
-
-    cursorTooltipVisibleCard = card;
-    cursorTooltipPendingCard = null;
-    cursorLabel.style.opacity = '';
-    cursorLabel.classList.remove('is-collapsing');
-    cursorLabel.classList.add('is-expanded');
-
-    const link = card.getAttribute('data-link');
-    if (link) prefetchRouteOnIntent(link);
-
-    clearTimeout(cursorDescTimeout);
-    cursorDescTimeout = setTimeout(() => {
-        if (cursorTooltipVisibleCard !== card) return;
-        const hasDesc = Boolean(card.getAttribute('data-desc'));
-        if (hasDesc && cursorLabel.classList.contains('is-expanded')) {
-            cursorLabel.classList.add('has-description');
-        }
-    }, 720);
-}
-
-function updateCursorTooltipHover(clientX, clientY) {
-    if (!homeProjectCards.length || homeCardEditorActive) {
-        if (isCursorTooltipOpen() || cursorTooltipPendingCard) hideCursorTooltipNow();
-        return;
-    }
-
-    const card = getHomeProjectCardAtPoint(clientX, clientY);
-
-    if (!card) {
-        cursorTooltipPendingCard = null;
-        clearTimeout(cursorTooltipShowTimer);
-        cursorTooltipShowTimer = null;
-        if (isCursorTooltipOpen()) scheduleCursorTooltipHide();
-        return;
-    }
-
-    clearTimeout(cursorTooltipHideTimer);
-    cursorTooltipHideTimer = null;
-
-    if (cursorTooltipVisibleCard === card && isCursorTooltipOpen()) return;
-
-    if (cursorTooltipVisibleCard && cursorTooltipVisibleCard !== card && isCursorTooltipOpen()) {
-        cursorTooltipVisibleCard = null;
-        cursorLabel.classList.remove('is-expanded', 'has-description');
-        cursorLabel.style.opacity = '0';
-        clearTimeout(cursorDescTimeout);
-        cursorDescTimeout = null;
-    }
-
-    if (cursorTooltipPendingCard !== card) {
-        cursorTooltipPendingCard = card;
-        clearTimeout(cursorTooltipShowTimer);
-        cursorTooltipShowTimer = setTimeout(() => {
-            cursorTooltipShowTimer = null;
-            const verifiedCard = getHomeProjectCardAtPoint(labelX, labelY);
-            if (verifiedCard !== card) return;
-            if (homeCardEditorActive) return;
-            revealCursorTooltip(card);
-        }, CURSOR_TOOLTIP_SHOW_DELAY);
-    }
-}
-
-if (homeProjectCards.length) {
-    ['scroll', 'wheel', 'touchstart'].forEach((eventName) => {
-        window.addEventListener(eventName, hideCursorTooltipNow, { passive: true });
-    });
-    document.addEventListener('mouseleave', hideCursorTooltipNow);
 }
 
 async function initHomeCardEditor() {
@@ -2046,11 +1833,12 @@ onPortfolioReady(() => {
 
 homeProjectCards.forEach(card => {
     const link = card.getAttribute('data-link');
+    // Warm up the case study as soon as the pointer is on its card.
+    if (link) card.addEventListener('mouseenter', () => prefetchRouteOnIntent(link), { passive: true });
 
     const navigateToCardLink = () => {
         if (homeCardEditorActive) return;
         if (!link) return;
-        hideCursorTooltipNow();
         if (typeof cursorDot !== 'undefined' && cursorDot) {
             cursorDot.style.opacity = '0';
         }
@@ -4211,4 +3999,236 @@ scheduleDeferredHeroEffects();
     new IntersectionObserver(([entry]) => {
         edge.classList.toggle('is-hidden', entry.isIntersecting);
     }).observe(footer);
+})();
+
+// Tab click sound: navbar items, logo, theme toggle, mobile menu and the About
+// page's experience tabs click like an old mouse (asset/scroll-sound.js): a
+// sharp click on press and a softer one on release. The press plays on
+// pointerdown so it lands before a link navigates away.
+(function initTabClickSound() {
+    const TABS = '.nav-item, .navbar__logo, .theme-toggle, .mobile-menu-btn, .mobile-nav-overlay__close, [role="tab"]';
+    let pressed = null;
+    document.addEventListener('pointerdown', (e) => {
+        if (e.button !== 0) return;
+        const tab = e.target.closest && e.target.closest(TABS);
+        if (!tab || !window.PortfolioSound || !window.PortfolioSound.click) return;
+        pressed = tab;
+        window.PortfolioSound.click({ volume: 1.2 });
+    }, true);
+    document.addEventListener('pointerup', () => {
+        if (!pressed) return;
+        pressed = null;
+        window.PortfolioSound?.click?.({ volume: 1.2, release: true });
+    }, true);
+
+    // Tab links that go to another page wait a beat so the click is heard
+    // before the page unloads. Skipped if another handler already took the
+    // click, or for new-tab / modified clicks and in-page anchors.
+    document.addEventListener('click', (e) => {
+        if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+        const link = e.target.closest && e.target.closest('a.nav-item, a.navbar__logo');
+        if (!link || link.target === '_blank' || !link.href) return;
+        const url = new URL(link.href, location.href);
+        if (url.origin !== location.origin) return;
+        if (url.pathname === location.pathname && url.hash) return;
+        e.preventDefault();
+        setTimeout(() => { location.href = url.href; }, 80);
+    });
+})();
+
+/* ==========================================================================
+   CORNER NOTES: the visitor's city (bottom left) and local time (bottom right)
+   --------------------------------------------------------------------------
+   Two very small notes pinned to the bottom corners of the window.
+     left   a pin, then the city and country code, e.g. "Bangalore, IN"
+     right  an icon for the time of day (sunrise, sun, sunset or moon), then
+            the time where they are, e.g. "10:42 PM IST"
+   They fade out while the page is scrolling and come back when it rests, and
+   stay hidden while the footer is on screen so they never sit on top of it.
+
+   Time and time zone come from the visitor's own device. The city comes from
+   /api/where (netlify/functions/where.mjs), which only exists on the live
+   Netlify site; anywhere else (a local preview), or if it has no answer, the
+   city named by the device's time zone is shown instead ("Asia/Kolkata" ->
+   "Kolkata", with no country code). To preview a place by hand, add
+   ?city=Bangalore&country=IN to the address; a local preview remembers it.
+   Styles: ".corner-note" in style.css.
+   ========================================================================== */
+(function initCornerNotes() {
+    const REST_MS = 650;             // how long the page must be still before the notes return
+    const CITY_KEY = 'portfolio-city';
+
+    // Small filled icons, drawn in the text colour (16 x 16 grid). The time's
+    // icon follows the time of day: see dayPart() below.
+    const ray = (angle, cx, cy, from, length) => (
+        `<rect x="${cx - 0.75}" y="${cy - from - length}" width="1.5" height="${length}" rx="0.75" transform="rotate(${angle} ${cx} ${cy})"/>`
+    );
+    const ICONS = {
+        pin: '<path fill-rule="evenodd" d="M8 1C5.2 1 3 3.2 3 5.9 3 9.6 8 15 8 15s5-5.4 5-9.1C13 3.2 10.8 1 8 1Zm0 6.9a2 2 0 1 1 0-4 2 2 0 0 1 0 4Z"/>',
+        // dawn: the sun half up over the horizon, with rays
+        dawn: `<path d="M4.4 10.6a3.6 3.6 0 0 1 7.2 0Z"/><rect x="1" y="11.8" width="14" height="1.6" rx="0.8"/>${[-62, 0, 62].map((a) => ray(a, 8, 10.6, 4.9, 2.3)).join('')}`,
+        // day: the full sun
+        day: `<circle cx="8" cy="8" r="3.3"/>${[0, 45, 90, 135, 180, 225, 270, 315].map((a) => ray(a, 8, 8, 4.7, 2.3)).join('')}`,
+        // evening: the sun sinking into the horizon, its light on the water below
+        evening: '<path d="M4.2 7.6a3.8 3.8 0 0 1 7.6 0Z"/><rect x="1" y="8.8" width="14" height="1.6" rx="0.8"/><rect x="3.5" y="11.6" width="9" height="1.6" rx="0.8"/><rect x="5.75" y="14.4" width="4.5" height="1.6" rx="0.8"/>',
+        // night: a crescent moon
+        night: '<path d="M9.6 1.2a7 7 0 1 0 5.2 8.9A5.6 5.6 0 0 1 9.6 1.2Z"/>',
+    };
+    // Each note is an icon followed by its text; returns { el, icon, text }.
+    const make = (side, icon) => {
+        const el = document.createElement('div');
+        el.className = `corner-note corner-note--${side}`;
+        el.innerHTML = `<svg class="corner-note__icon" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true" focusable="false"></svg><span class="corner-note__text"></span>`;
+        document.body.appendChild(el);
+        const note = { el, icon: el.querySelector('.corner-note__icon'), text: el.querySelector('.corner-note__text') };
+        setIcon(note, icon);
+        return note;
+    };
+    function setIcon(note, name) {
+        if (note.icon.dataset.icon === name || !ICONS[name]) return;
+        note.icon.dataset.icon = name;
+        note.icon.innerHTML = ICONS[name];
+    }
+    // Which part of the day an hour (0-23) falls in.
+    //   dawn 5-8am · day 8am-5pm · evening 5-8pm · night 8pm-5am
+    const dayPart = (hour) => (hour >= 5 && hour < 8 ? 'dawn' : hour >= 8 && hour < 17 ? 'day' : hour >= 17 && hour < 20 ? 'evening' : 'night');
+    // To preview an icon, add ?hour=21 (0-23) to the address.
+    let previewHour = NaN;
+    try { previewHour = parseInt(new URLSearchParams(window.location.search).get('hour'), 10); } catch (_) { /* ignore */ }
+
+    const cityNote = make('left', 'pin');
+    const timeNote = make('right', dayPart(new Date().getHours()));
+    const cityEl = cityNote.el;
+    const timeEl = timeNote.el;
+
+    /* ---- time ---------------------------------------------------------- */
+    let zone = '';
+    try { zone = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (_) { /* ignore */ }
+
+    // Short zone name, e.g. IST, BST, EST. The same zone is written differently
+    // depending on the language it is asked in ("IST" in en-IN, "GMT+5:30" in
+    // en-US), so ask in a few and take the first proper abbreviation.
+    function zoneName(now) {
+        let fallback = '';
+        for (const locale of [undefined, 'en-IN', 'en-GB', 'en-US', 'en-AU', 'en-CA']) {
+            try {
+                const part = new Intl.DateTimeFormat(locale, { timeZoneName: 'short' })
+                    .formatToParts(now).find((p) => p.type === 'timeZoneName');
+                if (!part) continue;
+                if (/^[A-Z]{2,5}$/.test(part.value)) return part.value;
+                if (!fallback) fallback = part.value;
+            } catch (_) { /* ignore */ }
+        }
+        return fallback;
+    }
+
+    let clockTimer = 0;
+    function showTime() {
+        clearTimeout(clockTimer);
+        const now = new Date();
+        let clock = '';
+        try {
+            clock = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', hour12: true }).format(now);
+        } catch (_) {
+            clock = now.toLocaleTimeString();
+        }
+        const text = `${clock} ${zoneName(now)}`.trim();
+        if (timeNote.text.textContent !== text) timeNote.text.textContent = text;
+        setIcon(timeNote, dayPart(previewHour >= 0 && previewHour <= 23 ? previewHour : now.getHours()));
+        // Check again just after the next minute starts.
+        clockTimer = setTimeout(showTime, 60000 - (now.getSeconds() * 1000 + now.getMilliseconds()) + 50);
+    }
+    showTime();
+    document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) showTime();
+    });
+
+    /* ---- city ---------------------------------------------------------- */
+    const clean = (value) => String(value || '').replace(/[<>]/g, '').trim().slice(0, 60);
+    // The city a time zone is named after. Some devices still report old
+    // spellings, and a few zones (UTC, Etc/...) name no city at all.
+    const OLD_NAMES = { Calcutta: 'Kolkata', Saigon: 'Ho Chi Minh City', Katmandu: 'Kathmandu', Rangoon: 'Yangon', Kiev: 'Kyiv' };
+    const zoneCity = () => {
+        if (!zone.includes('/') || zone.startsWith('Etc/')) return '';
+        const name = clean(zone.split('/').pop().replace(/_/g, ' '));
+        return OLD_NAMES[name] || name;
+    };
+    // The city lookup only exists on the live site, so a local preview does
+    // not ask for it.
+    const isLocal = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(window.location.hostname) || window.location.protocol === 'file:';
+
+    // Shown as "Bangalore, IN": the city, then the two-letter country code.
+    const cleanCode = (value) => (/^[A-Za-z]{2}$/.test(String(value || '').trim()) ? String(value).trim().toUpperCase() : '');
+    function showCity(name, code) {
+        const city = clean(name);
+        const country = cleanCode(code);
+        cityNote.text.textContent = city && country ? `${city}, ${country}` : city;
+        cityEl.classList.toggle('is-empty', !city);
+    }
+
+    let asked = '';
+    let askedCode = '';
+    try {
+        const params = new URLSearchParams(window.location.search);
+        asked = clean(params.get('city'));
+        askedCode = cleanCode(params.get('country'));
+    } catch (_) { /* ignore */ }
+    let saved = null;
+    try { saved = JSON.parse(sessionStorage.getItem(CITY_KEY) || 'null'); } catch (_) { saved = null; }
+
+    // A local preview cannot look the place up, so it remembers the one last
+    // given in the address and keeps showing it on later visits.
+    const PREVIEW_KEY = 'portfolio-city-preview';
+    if (isLocal) {
+        try {
+            if (asked) localStorage.setItem(PREVIEW_KEY, JSON.stringify({ city: asked, country: askedCode }));
+            else saved = JSON.parse(localStorage.getItem(PREVIEW_KEY) || 'null');
+        } catch (_) { saved = null; }
+    }
+
+    if (asked) {
+        showCity(asked, askedCode);
+    } else if (saved && clean(saved.city)) {
+        showCity(saved.city, saved.country);
+    } else if (isLocal) {
+        showCity(zoneCity());
+    } else {
+        showCity('');
+        fetch('/api/where', { headers: { Accept: 'application/json' } })
+            .then((res) => (res.ok ? res.json() : null))
+            .then((data) => {
+                const city = clean(data && data.city);
+                const country = cleanCode(data && data.country);
+                if (!city) { showCity(zoneCity()); return; }
+                try { sessionStorage.setItem(CITY_KEY, JSON.stringify({ city, country })); } catch (_) { /* ignore */ }
+                showCity(city, country);
+            })
+            .catch(() => showCity(zoneCity()));
+    }
+
+    /* ---- hide while scrolling, and over the footer ---------------------- */
+    let restTimer = 0;
+    let scrolling = false;
+    let overFooter = false;
+    const apply = () => {
+        const hidden = scrolling || overFooter;
+        cityEl.classList.toggle('is-hidden', hidden);
+        timeEl.classList.toggle('is-hidden', hidden);
+    };
+    const onMove = () => {
+        if (!scrolling) { scrolling = true; apply(); }
+        clearTimeout(restTimer);
+        restTimer = setTimeout(() => { scrolling = false; apply(); }, REST_MS);
+    };
+    window.addEventListener('scroll', onMove, { passive: true });
+    window.addEventListener('wheel', onMove, { passive: true });
+    window.addEventListener('touchmove', onMove, { passive: true });
+
+    const footer = document.querySelector('.site-footer');
+    if (footer && 'IntersectionObserver' in window) {
+        new IntersectionObserver((entries) => {
+            overFooter = entries[0].isIntersecting;
+            apply();
+        }).observe(footer);
+    }
 })();
