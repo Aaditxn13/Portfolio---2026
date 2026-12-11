@@ -1,7 +1,8 @@
-// Cloudflare Worker for the portfolio.
+// Server code for the portfolio on Cloudflare Pages.
+// The build copies this file to dist/_worker.js.
 //
-// Static files (pages, styles, scripts, images, fonts) are served straight
-// from Cloudflare's edge without running this code. This Worker only handles:
+// Styles, scripts, images and fonts are served straight from Cloudflare's
+// edge without running this code (see dist/_routes.json). This code handles:
 //
 //   /api/where               city + country for the corner note
 //   /api/analytics/track     store one visitor event
@@ -12,8 +13,11 @@
 //   /v/<version>/asset/...   video and audio, with byte-range support
 //                            (needed by Safari; plain static files do not
 //                            answer range requests)
+//   /<page>.html             the pages, kept at their .html addresses
+//                            (Pages would otherwise redirect /about.html
+//                            to /about)
 //
-// Settings (Cloudflare dashboard > Worker > Settings > Variables and Secrets):
+// Settings (Cloudflare dashboard > Pages project > Settings > Variables and Secrets):
 //   ANALYTICS_PASSWORD   password for the /analytics dashboard (secret)
 //   ANALYTICS_SECRET     optional signing secret; falls back to the password
 
@@ -93,16 +97,31 @@ function safeEqual(left, right) {
     return diff === 0;
 }
 
-function clientKey(request, scope) {
-    return `${scope}:${request.headers.get("cf-connecting-ip") || "unknown"}`;
-}
+// Requests allowed per visitor address, per minute.
+const LIMITS = { auth: 10, track: 40, read: 60 };
 
-// Soft rate limit. Skipped when the limiter is not configured.
-async function allowed(limiter, key) {
-    if (!limiter || typeof limiter.limit !== "function") return true;
+// Soft rate limit, counted in the database. The visitor's address is stored
+// only as a one-way fingerprint. If counting fails the request is let through.
+async function allowed(request, env, ctx, scope) {
     try {
-        const { success } = await limiter.limit({ key });
-        return success;
+        const address = request.headers.get("cf-connecting-ip") || "unknown";
+        const fingerprint = (await hmac(getSecret(env) || "rate-limit", address)).slice(0, 22);
+        const minute = Math.floor(Date.now() / 60_000);
+        const row = await env.DB.prepare(
+            `INSERT INTO rate_limits (key, window_start, count) VALUES (?1, ?2, 1)
+             ON CONFLICT(key) DO UPDATE SET
+                 count = CASE WHEN window_start = excluded.window_start THEN count + 1 ELSE 1 END,
+                 window_start = excluded.window_start
+             RETURNING count`
+        ).bind(`${scope}:${fingerprint}`, minute).first();
+        // Now and then, clear out counters that are more than an hour old.
+        if (Math.random() < 0.02) {
+            ctx.waitUntil(
+                env.DB.prepare("DELETE FROM rate_limits WHERE window_start < ?1")
+                    .bind(minute - 60).run().catch(() => {})
+            );
+        }
+        return !row || row.count <= LIMITS[scope];
     } catch {
         return true;
     }
@@ -241,7 +260,7 @@ function countryName(code) {
     }
 }
 
-async function handleTrack(request, env) {
+async function handleTrack(request, env, ctx) {
     if (request.method !== "POST") {
         return new Response(null, {
             status: 405,
@@ -254,7 +273,7 @@ async function handleTrack(request, env) {
         return new Response(null, { status: 204 });
     }
 
-    if (!(await allowed(env.TRACK_LIMITER, clientKey(request, "track")))) return tooMany();
+    if (!(await allowed(request, env, ctx, "track"))) return tooMany();
 
     let payload;
     try {
@@ -316,14 +335,14 @@ async function handleTrack(request, env) {
 
 /* ---------- /api/analytics/auth + logout ---------- */
 
-async function handleAuth(request, env) {
+async function handleAuth(request, env, ctx) {
     if (request.method === "GET") {
         return json({ configured: isAnalyticsConfigured(env) });
     }
     if (request.method !== "POST") {
         return json({ error: "Method not allowed." }, 405, { Allow: "GET, POST" });
     }
-    if (!(await allowed(env.AUTH_LIMITER, clientKey(request, "auth")))) return tooMany();
+    if (!(await allowed(request, env, ctx, "auth"))) return tooMany();
 
     if (!isAnalyticsConfigured(env)) {
         return json({
@@ -512,11 +531,11 @@ export function aggregate(events, days) {
     };
 }
 
-async function handleReport(request, env, url) {
+async function handleReport(request, env, ctx, url) {
     if (request.method !== "GET") {
         return json({ error: "Method not allowed." }, 405, { Allow: "GET" });
     }
-    if (!(await allowed(env.READ_LIMITER, clientKey(request, "read")))) return tooMany();
+    if (!(await allowed(request, env, ctx, "read"))) return tooMany();
     if (!isAnalyticsConfigured(env)) {
         return json({ error: "Analytics is not configured.", code: "NOT_CONFIGURED" }, 503);
     }
@@ -542,7 +561,7 @@ async function handleReport(request, env, url) {
 /* ---------- /analytics (dashboard page) ---------- */
 
 async function handleAnalyticsPage(request, env, url) {
-    const page = await env.ASSETS.fetch(new Request(new URL("/analytics.html", url), {
+    const page = await env.ASSETS.fetch(new Request(new URL("/analytics", url), {
         method: request.method === "HEAD" ? "HEAD" : "GET",
         headers: { Accept: request.headers.get("accept") || "text/html" }
     }));
@@ -552,6 +571,21 @@ async function handleAnalyticsPage(request, env, url) {
     headers.set("X-Frame-Options", "DENY");
     headers.set("Referrer-Policy", "no-referrer");
     return new Response(page.body, { status: page.status, headers });
+}
+
+/* ---------- pages at their .html addresses ---------- */
+
+const PAGE_REDIRECTS = { "/project-3.html": "/project-4.html" };
+
+async function handlePage(request, env, url) {
+    if (PAGE_REDIRECTS[url.pathname]) {
+        return Response.redirect(new URL(PAGE_REDIRECTS[url.pathname], url).toString(), 301);
+    }
+    // Cloudflare Pages keeps each page under its name without ".html".
+    // Fetch that copy and answer at the address the visitor asked for.
+    const target = new URL(url);
+    target.pathname = url.pathname.replace(/\/index\.html$/, "/").replace(/\.html$/, "");
+    return env.ASSETS.fetch(new Request(target, request));
 }
 
 /* ---------- /v/<version>/asset/... (video and audio) ---------- */
@@ -637,21 +671,22 @@ async function handleMedia(request, env, url) {
 /* ---------- router ---------- */
 
 export default {
-    async fetch(request, env) {
+    async fetch(request, env, ctx) {
         const url = new URL(request.url);
         const path = url.pathname;
 
         try {
             if (path === "/api/where") return handleWhere(request);
-            if (path === "/api/analytics/track") return await handleTrack(request, env);
-            if (path === "/api/analytics/auth") return await handleAuth(request, env);
+            if (path === "/api/analytics/track") return await handleTrack(request, env, ctx);
+            if (path === "/api/analytics/auth") return await handleAuth(request, env, ctx);
             if (path === "/api/analytics/logout") return handleLogout(request);
-            if (path === "/api/analytics") return await handleReport(request, env, url);
+            if (path === "/api/analytics") return await handleReport(request, env, ctx, url);
             if (path.startsWith("/api/")) return json({ error: "Not found." }, 404);
-            if (path === "/analytics" || path === "/analytics/") {
+            if (path === "/analytics" || path === "/analytics/" || path === "/analytics.html") {
                 return await handleAnalyticsPage(request, env, url);
             }
             if (path.startsWith("/v/")) return await handleMedia(request, env, url);
+            if (path.endsWith(".html")) return await handlePage(request, env, url);
         } catch (error) {
             console.error("Worker error", error);
             return json({ error: "Something went wrong." }, 500);

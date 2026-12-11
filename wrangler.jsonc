@@ -1,41 +1,17 @@
-// Cloudflare configuration for the portfolio.
-// Static files come from ./dist (made by scripts/build-cloudflare.mjs);
-// cloudflare/worker.js handles the analytics API and video delivery.
 {
     "$schema": "node_modules/wrangler/config-schema.json",
-    "name": "portfolio",
-    "main": "cloudflare/worker.js",
+
+    // Cloudflare Pages project. Build first with: npm run build
+    "name": "adityaaa",
+    "pages_build_output_dir": "./dist",
     "compatibility_date": "2026-11-01",
 
-    "build": {
-        "command": "node scripts/build-cloudflare.mjs"
-    },
-
-    "assets": {
-        "directory": "./dist",
-        "binding": "ASSETS",
-        // Keep addresses exactly as they are today (/about.html, not /about).
-        "html_handling": "none",
-        // Only these addresses run the Worker; everything else is a plain file.
-        "run_worker_first": ["/api/*", "/analytics", "/analytics/", "/v/*"]
-    },
-
+    // Visitor analytics (replaces Netlify Blobs).
     "d1_databases": [
         {
             "binding": "DB",
             "database_name": "portfolio-analytics",
             "database_id": "c00cc767-c5f7-4812-ac9c-88a32f7e4d4b"
         }
-    ],
-
-    // Soft limits per visitor address, per minute.
-    "ratelimits": [
-        { "name": "AUTH_LIMITER", "namespace_id": "1001", "simple": { "limit": 10, "period": 60 } },
-        { "name": "TRACK_LIMITER", "namespace_id": "1002", "simple": { "limit": 40, "period": 60 } },
-        { "name": "READ_LIMITER", "namespace_id": "1003", "simple": { "limit": 60, "period": 60 } }
-    ],
-
-    "observability": {
-        "enabled": true
-    }
+    ]
 }

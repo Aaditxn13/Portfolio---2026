@@ -19,3 +19,11 @@ CREATE TABLE IF NOT EXISTS events (
 );
 
 CREATE INDEX IF NOT EXISTS events_timestamp ON events (timestamp);
+
+-- Per-minute request counters for the soft rate limit. "key" is the kind of
+-- request plus a one-way fingerprint of the visitor's address.
+CREATE TABLE IF NOT EXISTS rate_limits (
+    key          TEXT PRIMARY KEY,
+    window_start INTEGER NOT NULL,
+    count        INTEGER NOT NULL
+);
