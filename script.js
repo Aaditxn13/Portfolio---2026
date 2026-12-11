@@ -697,19 +697,37 @@ footerMounts.forEach(mount => {
 
                 <div class="footer-meta">
                     <div class="footer-meta-socials">
-                        <!-- TODO: replace the book-a-call href with your Calendly link -->
-                        <a href="https://calendly.com/your-link" class="footer-meta-social" aria-label="Book a call (opens in a new tab)" target="_blank" rel="noopener noreferrer">
+                        <!-- Email, LinkedIn, X, all drawn on one 24px grid. Email and X are
+                             line drawings with one shared line weight (stroke-width on their
+                             <g>); LinkedIn is the solid "in". -->
+                        <a href="mailto:aaditxn@gmail.com" class="footer-meta-social" aria-label="Email me">
                             <svg viewBox="0 0 32 32" width="32" height="32" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
                                 <rect x="1.33" y="1.33" width="29.33" height="29.33" rx="8" fill="#726653"/>
-                                <rect x="8.5" y="9.5" width="15" height="13.5" rx="2.5" stroke="#ffffff" stroke-width="2"/>
-                                <path d="M8.5 14h15M12.5 7.5v3.5M19.5 7.5v3.5" stroke="#ffffff" stroke-width="2" stroke-linecap="round"/>
+                                <g transform="translate(7.6 7.6) scale(0.7)" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+                                    <rect x="3" y="5" width="18" height="14" rx="2.5"/>
+                                    <path d="M3.5 7.5 12 13l8.5-5.5"/>
+                                </g>
                             </svg>
                         </a>
                         <a href="https://www.linkedin.com/in/adityasad/" class="footer-meta-social" aria-label="LinkedIn (opens in a new tab)" target="_blank" rel="noopener noreferrer">
-                            <img src="https://cdn.jsdelivr.net/gh/Aaditxn13/Portfolio---2026@070103a24eed226e60226dc6c6e9841e851bc65a/asset/social-linkedin.svg" alt="" width="32" height="32">
+                            <svg viewBox="0 0 32 32" width="32" height="32" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                                <rect x="1.33" y="1.33" width="29.33" height="29.33" rx="8" fill="#726653"/>
+                                <g transform="translate(7.6 7.6) scale(0.7)" fill="#ffffff" stroke="#ffffff" stroke-width="1" stroke-linejoin="round">
+                                    <circle cx="5" cy="4.6" r="2.3"/>
+                                    <rect x="2.7" y="9.5" width="4.6" height="11.8"/>
+                                    <path d="M10 9.5h4.4v1.4c1-1.2 2.2-1.9 3.7-1.9 2.5 0 3.9 1.8 3.9 4.4v7.9h-4.6v-7a1.5 1.5 0 0 0-3 0v7H10z"/>
+                                </g>
+                            </svg>
                         </a>
                         <a href="https://x.com/aaadit_s" class="footer-meta-social" aria-label="X (opens in a new tab)" target="_blank" rel="noopener noreferrer">
-                            <img src="https://cdn.jsdelivr.net/gh/Aaditxn13/Portfolio---2026@070103a24eed226e60226dc6c6e9841e851bc65a/asset/social-x.svg" alt="" width="32" height="32">
+                            <svg viewBox="0 0 32 32" width="32" height="32" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                                <rect x="1.33" y="1.33" width="29.33" height="29.33" rx="8" fill="#726653"/>
+                                <g transform="translate(7.6 7.6) scale(0.7)" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M3.5 4 15 20h5.5L9 4z"/>
+                                    <path d="M3.5 20l6.86-6.456"/>
+                                    <path d="M13.64 10.456 20.5 4"/>
+                                </g>
+                            </svg>
                         </a>
                     </div>
                 </div>
@@ -1891,7 +1909,115 @@ homeProjectCards.forEach(card => {
             node =>
                 node.nodeType === Node.ELEMENT_NODE
                 && node.id !== 'portfolio-loader'
+                && !node.classList.contains('cs-case-entry-veil')
         );
+    }
+
+    /* ---- Project page loader: coloured pixels on the dot grid ---------------
+       Opening a project from the home page lands on a plain page with the
+       site's dot grid (the "veil", styled in style.css as .cs-case-entry-veil).
+       While the project loads, five pastel squares show in the middle of it.
+       They are the same squares as the ones scattered around the home page
+       headline: exactly one grid square each, corners on the dots, same
+       colours. One at a time, a square slides calmly into a free grid square
+       next to it. When the page is ready they fade out and the project fades
+       in.
+
+       startEntryPixels(veil) starts them and returns a function that fades
+       them out; that function returns a promise that settles once they are
+       gone. */
+    const ENTRY_PIXELS = {
+        count: 5,                 // how many squares
+        colors: ['#FCC0CB', '#D6DBF8', '#F9E3D0', '#BCF8D8', '#F9B3E1', '#BFE7FB'],   // the home page pixels' colours
+        area: 4,                  // they stay inside a patch this many grid squares wide and tall
+        stepMs: 520,              // one square moves this often (the slide itself is 0.6s, in style.css)
+        minMs: 1500,              // they stay at least this long, however fast the page loads
+    };
+
+    function startEntryPixels(veil) {
+        if (reduceMotion) return () => Promise.resolve();
+
+        // Where the veil's dots are: spacing, and the first dot's position.
+        const style = window.getComputedStyle(veil);
+        const unit = parseFloat(style.backgroundSize) || 30;
+        const origin = style.backgroundPosition.split(' ').map(parseFloat);
+        const firstX = (Number.isFinite(origin[0]) ? origin[0] : 0) + unit / 2;
+        const firstY = (Number.isFinite(origin[1]) ? origin[1] : 0) + unit / 2;
+        // The patch they live in: `area` grid squares each way, centred on the
+        // dot nearest the middle of the screen. (col, row) counts grid squares
+        // from the patch's top-left corner.
+        const area = ENTRY_PIXELS.area;
+        const leftCol = Math.round((window.innerWidth / 2 - firstX) / unit) - Math.floor(area / 2);
+        const topRow = Math.round((window.innerHeight / 2 - firstY) / unit) - Math.floor(area / 2);
+
+        const layer = document.createElement('div');
+        layer.className = 'cs-entry-pixels';
+        veil.appendChild(layer);
+
+        const taken = new Set();
+        const key = (col, row) => `${col},${row}`;
+        const randomInt = (n) => Math.floor(Math.random() * n);
+        const freeCell = () => {
+            for (let tries = 0; tries < 80; tries++) {
+                const col = randomInt(area);
+                const row = randomInt(area);
+                if (!taken.has(key(col, row))) return { col, row };
+            }
+            return null;
+        };
+        // A square's top-left corner sits exactly on a dot, so with a side of
+        // one grid spacing all four of its corners are dots.
+        const put = (pixel, cell) => {
+            taken.delete(key(pixel.col, pixel.row));
+            pixel.col = cell.col;
+            pixel.row = cell.row;
+            taken.add(key(cell.col, cell.row));
+            const x = firstX + (leftCol + cell.col) * unit;
+            const y = firstY + (topRow + cell.row) * unit;
+            pixel.el.style.translate = `${x.toFixed(1)}px ${y.toFixed(1)}px`;
+        };
+
+        const pixels = [];
+        const timers = [];
+        for (let i = 0; i < ENTRY_PIXELS.count; i++) {
+            const cell = freeCell();
+            if (!cell) break;
+            const el = document.createElement('span');
+            el.className = 'cs-entry-pixel';
+            el.style.width = el.style.height = `${unit}px`;
+            el.style.background = ENTRY_PIXELS.colors[i % ENTRY_PIXELS.colors.length];
+            layer.appendChild(el);
+            const pixel = { el, col: NaN, row: NaN };
+            put(pixel, cell);
+            pixels.push(pixel);
+            // appear one after the other
+            timers.push(setTimeout(() => el.classList.add('is-in'), 60 + i * 90));
+        }
+
+        // One calm move at a time: a square slides into a free grid square
+        // next to it. Never the same square twice in a row.
+        let last = null;
+        const loop = setInterval(() => {
+            const order = pixels.filter((p) => p !== last).sort(() => Math.random() - 0.5);
+            for (const pixel of order) {
+                const next = [[1, 0], [-1, 0], [0, 1], [0, -1]]
+                    .map(([dc, dr]) => ({ col: pixel.col + dc, row: pixel.row + dr }))
+                    .filter((c) => c.col >= 0 && c.col < area && c.row >= 0 && c.row < area && !taken.has(key(c.col, c.row)));
+                if (!next.length) continue;
+                put(pixel, next[randomInt(next.length)]);
+                last = pixel;
+                return;
+            }
+        }, ENTRY_PIXELS.stepMs);
+
+        return () => new Promise((resolve) => {
+            clearInterval(loop);
+            timers.forEach(clearTimeout);
+            pixels.forEach((pixel, i) => {
+                setTimeout(() => pixel.el.classList.remove('is-in'), i * 45);
+            });
+            setTimeout(resolve, pixels.length * 45 + 260);
+        });
     }
 
     function forcePageVisible() {
@@ -2141,16 +2267,19 @@ homeProjectCards.forEach(card => {
                 document.documentElement.classList.remove('cs-incoming');
                 refreshCaseStudyReveal({ initial: true });
 
-                requestAnimationFrame(() => {
-                    safeScrollToHash(window.location.hash);
+                // The loader: coloured pixels on the veil's dot grid.
+                const stopPixels = startEntryPixels(veil);
+                const pixelsSince = performance.now();
 
+                // Everything fades in: the veil lifts off the finished page.
+                const liftVeil = () => {
                     if (typeof gsap === 'undefined') {
-                        veil.style.transition = reduceMotion ? 'none' : 'opacity 980ms cubic-bezier(0.22, 1, 0.36, 1)';
+                        veil.style.transition = reduceMotion ? 'none' : 'opacity 700ms cubic-bezier(0.22, 1, 0.36, 1)';
                         veil.style.opacity = '0';
                         window.setTimeout(() => {
                             veil.remove();
                             document.documentElement.style.backgroundColor = '';
-                        }, reduceMotion ? 0 : 1040);
+                        }, reduceMotion ? 0 : 760);
                         return;
                     }
 
@@ -2158,13 +2287,25 @@ homeProjectCards.forEach(card => {
                         { autoAlpha: 1 },
                         {
                             autoAlpha: 0,
-                            duration: reduceMotion ? 0.001 : 0.96,
+                            duration: reduceMotion ? 0.001 : 0.7,
                             ease: 'power2.out',
                             onComplete: () => {
                                 veil.remove();
                                 document.documentElement.style.backgroundColor = '';
                             }
                         });
+                };
+
+                requestAnimationFrame(() => {
+                    safeScrollToHash(window.location.hash);
+                    // Wait for the page (images, fonts), and at least long
+                    // enough for the pixels to be seen; then they pop out and
+                    // the page fades in.
+                    whenPageReady(() => {
+                        const shown = performance.now() - pixelsSince;
+                        const wait = reduceMotion ? 0 : Math.max(0, ENTRY_PIXELS.minMs - shown);
+                        window.setTimeout(() => { stopPixels().then(liftVeil); }, wait);
+                    });
                 });
                 return;
             }

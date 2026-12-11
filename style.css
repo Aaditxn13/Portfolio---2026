@@ -838,22 +838,61 @@ html.cs-incoming body.cs-page > :not(#portfolio-loader) {
     animation: none !important;
 }
 
-.cs-case-entry-veil {
+/* The page a project opens on while it loads: plain white with the site's
+   dot grid, laid out exactly like the grid on the page behind it. The
+   coloured pixels that move on it are added by script.js (startEntryPixels).
+   html.cs-incoming body.cs-page::after is the same sheet, there from the very
+   first frame, before the script has had a chance to add the real one. */
+.cs-case-entry-veil,
+html.cs-incoming body.cs-page::after {
     position: fixed;
     inset: 0;
     z-index: 2147482500;
     pointer-events: none;
-    background:
-        radial-gradient(circle at 50% 36%, rgba(255, 255, 255, 0.18), rgba(255, 255, 255, 0) 44%),
-        var(--cs-entry-veil-bg, #fefefc);
+    background-color: var(--cs-entry-veil-bg, #ffffff);
+    background-image: radial-gradient(circle, #cfcfc4 1px, transparent 1px);
+    background-size: calc(var(--grid-unit) * var(--grid-scale)) calc(var(--grid-unit) * var(--grid-scale));
+    background-position:
+        calc((100vw - 1440px * var(--grid-scale)) / 2 + var(--hero-anchor-x) * var(--grid-scale))
+        calc(var(--hero-nav-h) + var(--hero-anchor-y) * var(--grid-scale) - var(--hero-lift));
     opacity: 1;
     will-change: opacity;
 }
 
-body.night-mode .cs-case-entry-veil {
-    background:
-        radial-gradient(circle at 50% 36%, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0) 44%),
-        #0d0d0d;
+html.cs-incoming body.cs-page::after {
+    content: '';
+    z-index: 2147482400;
+}
+
+body.night-mode .cs-case-entry-veil,
+html.cs-incoming body.cs-page.night-mode::after {
+    background-color: #0d0d0d;
+    background-image: radial-gradient(circle, rgba(255, 255, 255, 0.1) 1px, transparent 1px);
+}
+
+/* The loader's pixels: the same flat pastel squares as around the home page
+   headline, one grid square each (script.js sets the size from the grid),
+   corners on the dots. They fade in and out, and slide one grid square at a
+   time, unhurried. */
+.cs-entry-pixels {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+}
+
+.cs-entry-pixel {
+    position: absolute;
+    top: 0;
+    left: 0;
+    opacity: 0;
+    transition:
+        translate 0.6s cubic-bezier(0.45, 0, 0.2, 1),
+        opacity 0.25s ease;
+    will-change: translate, opacity;
+}
+
+.cs-entry-pixel.is-in {
+    opacity: 1;
 }
 
 .cs-page.cs-reveal-active .cs-reveal-item {
@@ -1840,7 +1879,9 @@ body.night-mode .dappled-leaf {
         /* Re-anchor the body dot grid to the mobile artboard's grid origin.
            Mobile dot spacing in artboard space = 20.6467px (matches Figma).   */
         --grid-unit: 20.6467px;
-        --hero-mobile-frame-h: 812px;
+        /* The ruler frame is 3 grid squares taller than the Figma artboard so
+           the three shapes sit under the headline, not on it.                 */
+        --hero-mobile-frame-h: 874px;
         --hero-anchor-x: calc(4.5px + var(--grid-unit) * 1.5);
         --hero-anchor-y: calc(4.5px + var(--grid-unit) * 12.5);
         /* Pull the hero up over the navbar (real px, applied to .hero-v2).   */
@@ -1896,8 +1937,8 @@ body.night-mode .dappled-leaf {
         --hero-mobile-right-guide-inner: calc(var(--hero-mobile-grid-origin) + var(--hero-mobile-grid-step) * 15);
         --hero-mobile-top-guide: calc(var(--hero-mobile-grid-origin) + var(--hero-mobile-grid-step) * 13);
         --hero-mobile-top-guide-inner: calc(var(--hero-mobile-grid-origin) + var(--hero-mobile-grid-step) * 14);
-        --hero-mobile-bottom-guide: calc(var(--hero-mobile-grid-origin) + var(--hero-mobile-grid-step) * 24);
-        --hero-mobile-bottom-guide-inner: calc(var(--hero-mobile-grid-origin) + var(--hero-mobile-grid-step) * 25);
+        --hero-mobile-bottom-guide: calc(var(--hero-mobile-grid-origin) + var(--hero-mobile-grid-step) * 27);
+        --hero-mobile-bottom-guide-inner: calc(var(--hero-mobile-grid-origin) + var(--hero-mobile-grid-step) * 28);
         display: block;
     }
 
@@ -1913,14 +1954,17 @@ body.night-mode .dappled-leaf {
     .hero-v2__corner--bl { left: var(--hero-mobile-left-guide);  top: var(--hero-mobile-bottom-guide); right: auto; }
     .hero-v2__corner--br { left: var(--hero-mobile-right-guide); top: var(--hero-mobile-bottom-guide); right: auto; }
 
-    /* Horizontal rules — full-width dashed lines on the corner rows.          */
+    /* Horizontal rules — full-width dashed lines on the corner rows, fading
+       out the same way at both ends.                                          */
     .hero-v2__line--h1,
     .hero-v2__line--h2,
     .hero-v2__line--h3,
     .hero-v2__line--h4 {
-        left: 4.5px;
-        width: 350px;
+        left: 0;
+        width: 360px;
         height: 1px;
+        -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 10%, #000 90%, transparent 100%);
+                mask-image: linear-gradient(to right, transparent 0%, #000 10%, #000 90%, transparent 100%);
     }
     .hero-v2__line--h1 { top: var(--hero-mobile-top-guide); }
     .hero-v2__line--h2 { top: var(--hero-mobile-top-guide-inner); }
@@ -1933,10 +1977,15 @@ body.night-mode .dappled-leaf {
     .hero-v2__line--v2,
     .hero-v2__line--v3,
     .hero-v2__line--v4 {
+        /* They run 3 grid squares past the frame at the top and the same 3
+           past it at the bottom, solid across the corner squares and fading
+           only beyond them.                                                   */
         top: calc(var(--hero-mobile-top-guide) - var(--hero-mobile-grid-step) * 3);
-        height: calc(var(--hero-mobile-grid-step) * 16);
+        height: calc(var(--hero-mobile-grid-step) * 21);
         width: 1px;
         display: block;
+        -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 13%, #000 87%, transparent 100%);
+                mask-image: linear-gradient(to bottom, transparent 0%, #000 13%, #000 87%, transparent 100%);
     }
     .hero-v2__line--v1 { left: var(--hero-mobile-left-guide); right: auto; }
     .hero-v2__line--v2 { left: var(--hero-mobile-left-guide-inner); right: auto; }
@@ -1956,18 +2005,22 @@ body.night-mode .dappled-leaf {
         padding: 0;
     }
 
-    /* Headline: artboard (68.34, 292.50), 224.88 x 128.32.                     */
+    /* Headline panel: fills the inside of the ruler frame exactly, from the
+       inner top line to the bottom line and from the inner left line to the
+       right line (11 x 13 grid squares). The copy starts at its top; the
+       shapes sit on its floor.                                                */
     .hero-v2__headline {
         position: absolute;
-        top: 292.50px;
+        top: calc(4.5px + var(--grid-unit) * 14);
         left: calc(4.5px + var(--grid-unit) * 3);
         width: calc(var(--grid-unit) * 11);
-        height: auto;
-        min-height: 128.32px;
+        height: calc(var(--grid-unit) * 13);
+        min-height: 0;
         padding: 0;
         display: block;
         background: var(--hero-v2-panel);
-        font-size: 33px;
+        /* 31px at most: six lines of it leave just enough room for the shapes. */
+        font-size: 31px;
         line-height: 1.05;
         letter-spacing: -0.04em;
         white-space: normal;
@@ -1978,45 +2031,69 @@ body.night-mode .dappled-leaf {
     /* Stickers ----------------------------------------------------------- */
     .hero-v2__stickers { display: block; }
 
-    /* Floating colored boxes also snap to the mobile dot-grid. */
+    /* The three shapes, in desktop's colours and with desktop's details (the
+       diamond in the bar, the mark on the ball), in a still arrangement on
+       the floor of the panel (the bottom ruler line):
+       the orange square (3 grid squares) stands in the bottom-left corner,
+       the green ball sits in the bottom-right corner against the right ruler
+       line, and the pink bar spans between them: one corner on the floor,
+       its upper-left corner against the square, its right side resting on
+       the ball. Nothing moves. For this the bar is longer and thinner than on
+       desktop, and the ball a little bigger.
+
+       The numbers come from the geometry: square 3 grid squares, ball
+       radius 21, bar 30 x 160. For the bar to touch the square, the floor
+       and the ball at once it must be tilted 17.68deg up from the floor
+       (so its box, drawn upright, is turned 72.32deg about its bottom-right
+       corner, which is the corner on the floor, 9.11px right of the
+       square). Change a size and the tilt has to be worked out again.         */
+    .hero-v2__stickers {
+        --shape-floor: calc(4.5px + var(--grid-unit) * 27);
+        --shape-left: calc(4.5px + var(--grid-unit) * 3);
+    }
     .hero-v2__sticker--square {
-        top: calc(4.5px + var(--grid-unit) * 24 - var(--grid-unit) * 2.4);
-        left: calc(4.5px + var(--grid-unit) * 3);
-        width: calc(var(--grid-unit) * 2.4);
-        height: calc(var(--grid-unit) * 2.4);
+        top: calc(var(--shape-floor) - var(--grid-unit) * 3);
+        left: var(--shape-left);
+        width: calc(var(--grid-unit) * 3);
+        height: calc(var(--grid-unit) * 3);
     }
     .hero-v2__sticker--bar {
-        top: calc(4.5px + var(--grid-unit) * 24 - var(--grid-unit) * 1.35);
-        left: calc(4.5px + var(--grid-unit) * 5.85);
-        width: calc(var(--grid-unit) * 6);
-        height: calc(var(--grid-unit) * 1.35);
-        transform: rotate(-14deg);
-        transform-origin: left bottom;
+        top: calc(var(--shape-floor) - 160px);
+        left: calc(var(--shape-left) + var(--grid-unit) * 3 + 9.11px - 30px);
+        width: 30px;
+        height: 160px;
+        transform: rotate(72.32deg);
+        transform-origin: 100% 100%;
     }
     .hero-v2__sticker--dot {
-        top: calc(4.5px + var(--grid-unit) * 22);
-        left: calc(4.5px + var(--grid-unit) * 12);
-        width: calc(var(--grid-unit) * 2);
-        height: calc(var(--grid-unit) * 2);
+        top: calc(var(--shape-floor) - 42px);
+        left: calc(var(--shape-left) + var(--grid-unit) * 11 - 42px);
+        width: 42px;
+        height: 42px;
     }
 
-    /* Stamp: artboard (209.25, 549.17), 160.78 x 126.30.                       */
+    /* Stamp: bigger than the Figma artboard's (7.6 grid squares wide, was
+       6.15), pushed up so its top corner overlaps the ball and the frame's
+       bottom-right corner, and pushed right so its right side runs off the
+       screen edge.                                                            */
     .hero-v2__stamp {
         position: absolute;
-        left: calc(4.5px + var(--grid-unit) * 10.5);
+        left: calc(4.5px + var(--grid-unit) * 11.2);
         right: auto;
-        top: calc(4.5px + var(--grid-unit) * 24.8);
-        width: calc(var(--grid-unit) * 6.15);
+        top: calc(4.5px + var(--grid-unit) * 26.8);
+        width: calc(var(--grid-unit) * 7.6);
         transform: rotate(12deg);
         transform-origin: center center;
     }
 
-    /* Designing at Zeta + arrow (artboard credit text at 14.03, 602.68).       */
+    /* Designing at Zeta: right under the last ruler line, starting at the
+       headline's left edge, as on desktop.                                    */
     .hero-v2__credit {
-        top: calc(4.5px + var(--grid-unit) * 29);
-        left: calc(4.5px + var(--grid-unit) * 1);
+        top: calc(4.5px + var(--grid-unit) * 28 + 12px);
+        left: calc(4.5px + var(--grid-unit) * 3);
         right: auto;
-        font-size: 24px;
+        /* 20px at most, so the line ends well before the stamp beside it. */
+        font-size: 20px;
     }
 
     /* Colored pixel clusters — one grid cell each, aligned to dot centers.     */
@@ -2037,10 +2114,10 @@ body.night-mode .dappled-leaf {
     .hero-v2__pixel--l7 { display: none; }
 
     /* Bottom-right cluster.                                                   */
-    .hero-v2__pixel--r1 { left: calc(4.5px + var(--grid-unit) * 10); top: calc(4.5px + var(--grid-unit) * 35); right: auto; }
-    .hero-v2__pixel--r2 { left: calc(4.5px + var(--grid-unit) * 11); top: calc(4.5px + var(--grid-unit) * 36); right: auto; }
-    .hero-v2__pixel--r3 { left: calc(4.5px + var(--grid-unit) * 13); top: calc(4.5px + var(--grid-unit) * 37); right: auto; }
-    .hero-v2__pixel--r4 { left: calc(4.5px + var(--grid-unit) * 12); top: calc(4.5px + var(--grid-unit) * 38); right: auto; }
+    .hero-v2__pixel--r1 { left: calc(4.5px + var(--grid-unit) * 10); top: calc(4.5px + var(--grid-unit) * 38); right: auto; }
+    .hero-v2__pixel--r2 { left: calc(4.5px + var(--grid-unit) * 11); top: calc(4.5px + var(--grid-unit) * 39); right: auto; }
+    .hero-v2__pixel--r3 { left: calc(4.5px + var(--grid-unit) * 13); top: calc(4.5px + var(--grid-unit) * 40); right: auto; }
+    .hero-v2__pixel--r4 { left: calc(4.5px + var(--grid-unit) * 12); top: calc(4.5px + var(--grid-unit) * 41); right: auto; }
     .hero-v2__pixel--r5,
     .hero-v2__pixel--r6 { display: none; }
 }
@@ -2061,7 +2138,7 @@ body.night-mode .dappled-leaf {
     }
 
     .hero-v2__credit {
-        font-size: clamp(18px, 5.5vw, 22px);
+        font-size: clamp(17px, 5.2vw, 20px);
     }
 }
 
@@ -7386,7 +7463,8 @@ body.night-mode .cs-cta:hover { background: #fff; }
     }
 
     .footer-sticker-stack {
-        --note-w: min(calc(100vw - 32px), 280px);
+        /* the note's size on phones (everything on it scales from this) */
+        --note-w: min(calc(100vw - 32px), 220px);
         position: relative;
         top: auto;
         left: auto;
@@ -12241,6 +12319,42 @@ body.play-canvas-layout .edge-blur {
     }
 }
 
+/* Phone layout: the same details on the shapes as on desktop (the diamond set
+   into the foot of the bar and the mark on the ball), scaled with the shapes
+   and standing still. */
+@media (max-width: 768px) {
+    .hero-v2__sticker--bar {
+        --diamond-gap: 3px;
+        --diamond-round: 2.3px;
+        --diamond-across: calc(30px - 2 * var(--diamond-gap) + 0.828 * var(--diamond-round));   /* 30px = the bar's width */
+        --diamond-side: calc(var(--diamond-across) / 1.4142);
+    }
+
+    .hero-v2__sticker--bar::after {
+        content: '';
+        position: absolute;
+        left: 50%;
+        bottom: calc(var(--diamond-gap) + var(--diamond-across) / 2 - 0.414 * var(--diamond-round) - var(--diamond-side) / 2);
+        width: var(--diamond-side);
+        height: var(--diamond-side);
+        margin-left: calc(var(--diamond-side) / -2);
+        border-radius: var(--diamond-round);
+        background: hsl(302deg 88% 71%);
+        transform: rotate(45deg);
+    }
+
+    .hero-v2__sticker--dot::after {
+        content: '';
+        position: absolute;
+        left: 58%;
+        top: 14%;
+        width: 26%;
+        height: 26%;
+        border-radius: 50%;
+        background: rgba(24, 92, 34, 0.26);
+    }
+}
+
 /* ===== Project details on the card in focus ================================
    The details no longer follow the cursor. When a card becomes the big one in
    the carousel, after a short pause its name and one-line description come up
@@ -12377,6 +12491,73 @@ body.play-canvas-layout .edge-blur {
     }
 }
 
+/* "You can open this": a faint circle with an arrow pointing up and to the
+   right, at the bottom-right corner of the card in focus, level with the
+   project details. Only cards that open a project page have one. It comes up
+   with the details and is kept the same size on screen whatever the card's
+   size (same --unscale trick as the details).
+   Settings: --go-size (the circle), --go-fill (how visible the circle is). */
+#work-wall.is-carousel .work-card .work-card__go {
+    --details-inset: 34px;
+    --details-delay: 0.4s;
+    --go-size: 48px;
+    --go-fill: 0.16;
+    --unscale: calc(1 / var(--work-card-scale, 1));
+    position: absolute;
+    right: calc(var(--details-inset) * var(--unscale));
+    bottom: calc((var(--details-inset) + 4px) * var(--unscale));
+    z-index: 8;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: var(--go-size);
+    height: var(--go-size);
+    border-radius: 50%;
+    background: rgba(255, 255, 255, var(--go-fill));
+    color: #fff;
+    pointer-events: none;
+    /* The size correction is applied instantly, never animated: the card's
+       scale changes every frame while it moves, and easing after it made the
+       circle swell and then shrink back. Only the small rise is animated. */
+    scale: var(--unscale);
+    transform-origin: 100% 100%;
+    /* resting state: hidden, a few px lower */
+    opacity: 0;
+    translate: 0 6px;
+    transition: opacity 0.14s ease, translate 0.14s ease, background-color 0.25s ease;
+}
+
+#work-wall.is-carousel .work-card .work-card__go svg {
+    display: block;
+    transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+#work-wall.is-carousel .work-card.is-focused .work-card__go {
+    opacity: 1;
+    translate: 0 0;
+    transition:
+        opacity 0.3s ease calc(var(--details-delay) + 0.1s),
+        translate 0.5s cubic-bezier(0.16, 1, 0.3, 1) calc(var(--details-delay) + 0.1s),
+        background-color 0.25s ease;
+}
+
+/* pointer on the card: the circle brightens a little and the arrow nudges
+   the way it points */
+#work-wall.is-carousel .work-card.is-focused:hover .work-card__go {
+    background: rgba(255, 255, 255, calc(var(--go-fill) + 0.1));
+}
+
+#work-wall.is-carousel .work-card.is-focused:hover .work-card__go svg {
+    transform: translate(1.5px, -1.5px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    #work-wall.is-carousel .work-card .work-card__go,
+    #work-wall.is-carousel .work-card.is-focused .work-card__go {
+        translate: 0 0;
+    }
+}
+
 /* ===== The big project card is lifted ======================================
    The card in the centre of the carousel casts a soft shadow, so it reads as
    raised above the row; the cards beside it are faded back instead of blurred
@@ -12467,7 +12648,7 @@ html.hero-intro .corner-note {
     left: 50%;
     width: 44%;
     transform: translateX(-50%);
-    z-index: 6;                 /* above the still image (5), below the shade and text */
+    z-index: 5;                 /* same layer as the still image (it comes later, so it sits on top of it), under the grain (6), the shade and the text */
     pointer-events: none;
     user-select: none;
     opacity: 0;
@@ -12799,3 +12980,214 @@ html.hero-intro .corner-note {
 .zapp-quick__tap--3 { left: 18.84px; top: 21.52px; }
 .zapp-quick__card { left: 17.65px; top: 15.51px; }
 .zapp-quick__manage { left: 18.65px; top: 13.48px; }
+
+/* ===== Work cards on phones: a plain vertical list ==========================
+   Up to 768px wide the project cards are not a carousel. They are stacked one
+   under the other at one size: nothing is pinned, nothing grows, shrinks or
+   tilts (asset/work-carousel.js switches all of that off at the same width
+   and marks every card `.is-focused`, so the rules that show a card's name,
+   description and arrow apply to all of them, all the time).
+   A card's coded animation (asset/work-prototypes.js) plays by itself while
+   the card is on screen; the still image stays underneath it.
+   Settings: --work-list-gap (space between cards), the card's aspect-ratio,
+   --details-inset (text distance from the card's corner). */
+@media (max-width: 768px) {
+    .projects-section.work-carousel-section {
+        overflow: visible;
+        pointer-events: auto;
+    }
+
+    .work-carousel-section > .container {
+        position: static;
+        display: block;
+        height: auto;
+        overflow: visible;
+        padding-top: 48px;
+        padding-bottom: 56px;
+    }
+
+    .work-carousel-section .projects-header {
+        will-change: auto;
+    }
+
+    /* the list sits in the page's content column, not edge to edge */
+    .projects-wrapper .work-container.bento-grid.is-carousel {
+        width: auto;
+        margin-left: 0;
+    }
+
+    #work-wall.is-carousel .work-shader-canvas {
+        inset: 0;
+        top: 0;
+        width: 100%;
+        height: 100%;
+    }
+
+    .is-carousel .work-track {
+        --work-list-gap: 20px;
+        flex-direction: column;
+        gap: var(--work-list-gap);
+        width: 100%;
+        padding-left: 0;
+        padding-right: 0;
+        will-change: auto;
+    }
+
+    #work-wall.is-carousel .work-card {
+        --details-inset: 20px;
+        --details-delay: 0s;
+        --go-size: 40px;
+        width: 100% !important;
+        height: auto !important;
+        max-height: none;
+        /* tall, so the phone mockup sits above the name and description */
+        aspect-ratio: 5 / 7;
+        transform: none;
+        will-change: auto;
+    }
+
+    /* flat: no shadow under the cards in the list */
+    body #work-wall.is-carousel .work-card,
+    body #work-wall.is-carousel .work-card.is-focused {
+        box-shadow: none;
+        transition: none;
+    }
+
+    /* Phone mockups: big (--work-mock-w of the card's width) and standing on
+       the card's bottom edge, so they never float. The coded animation on
+       card 1 (.work-proto) uses the same place and size as that card's image,
+       so the two always match. Card 4's screen is taller than the card, so
+       its top runs off the card and its lower (cricket) part shows, as on
+       desktop. */
+    #work-wall.is-carousel .work-card {
+        --work-mock-w: 68%;
+    }
+
+    #work-wall.is-carousel .card-1 .home-card-overlay-image,
+    #work-wall.is-carousel .card-2 .home-card-overlay-image,
+    #work-wall.is-carousel .card-4 .home-card-overlay-image,
+    #work-wall.is-carousel .work-card .work-proto {
+        top: auto;
+        bottom: 0;
+        width: var(--work-mock-w);
+    }
+
+    /* No project details on the cards: the images and animations do the
+       talking. The name and description stay in the page for screen readers
+       but are not shown; the dark shade that sat behind them and the arrow
+       circle are gone too. (The "Coming Soon" label stays.) */
+    #work-wall.is-carousel .work-card .work-card__meta {
+        left: 0;
+        bottom: 0;
+        width: 1px;
+        height: 1px;
+        max-width: none;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+        transform: none;
+    }
+
+    body #work-wall.is-carousel .work-card::after,
+    body #work-wall.is-carousel .work-card.is-focused::after,
+    #work-wall.is-carousel .work-card .work-card__go {
+        display: none;
+    }
+
+    #work-wall .work-card__status {
+        top: 14px;
+        left: 14px;
+    }
+}
+
+/* ===== Section titles on phones: centred ====================================
+   "tiny fraction of my work" and "beyond the pixels" sit in the middle of the
+   screen on phones (left-aligned on desktop). */
+@media (max-width: 768px) {
+    .projects-wrapper .projects-header,
+    .projects-wrapper .beyond-header {
+        justify-content: center;
+        text-align: center;
+    }
+
+    .projects-wrapper .projects-header .projects-title,
+    .projects-wrapper .beyond-header .projects-title {
+        width: 100%;
+        text-align: center;
+    }
+}
+
+/* ===== "beyond the pixels" text on phones: smaller ==========================
+   The paragraph and the handwritten line under it, at phone sizes. */
+@media (max-width: 768px) {
+    .beyond-info-overlay .beyond-subtitle {
+        font-size: 16px;
+        line-height: 1.45;
+    }
+
+    .beyond-info-overlay .beyond-note {
+        font-size: 23px;
+        line-height: 24px;
+    }
+}
+
+/* ===== Footer grass and robot on phones: scaled down ========================
+   On phones the grass strip was only ~104px tall while the robot and grass
+   tufts were still drawn at desktop size, so it looked cramped and the robot
+   covered the "Made with…" line. Here the strip is taller, the robot and tufts
+   are drawn at 60% size, and the line sits in the grass below the robot. */
+@media (max-width: 768px) {
+    .footer-grass-scene {
+        aspect-ratio: auto;
+        height: clamp(210px, 58vw, 250px);
+        contain-intrinsic-size: auto 220px;
+        /* No hard top edge: the strip starts see-through and is solid 4px
+           down, so no hairline shows where the grass meets the page. */
+        -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 4px);
+        mask-image: linear-gradient(to bottom, transparent 0, #000 4px);
+    }
+
+    /* how far above the strip the robot layer starts (desktop's, at 60%) */
+    .footer-grass-scene__overlay {
+        --grass-overlay-shift-y: 0px;
+        --grass-overlay-shift-up: 0px;
+    }
+
+    /* the robot and grass tufts: 60% of desktop size */
+    .footer-scene__board {
+        --board-scale: 0.6;
+    }
+
+    .footer-grass-scene .footer-meta-copy {
+        left: 16px;
+        right: 16px;
+        bottom: 16px;
+        transform: none;
+        max-width: none;
+        padding: 0;
+    }
+}
+
+/* ===== Hero leaf shadow on phones: keep it inside the screen ================
+   The leaf-shadow layer hangs 42vw past the right edge of the hero. On phones
+   that made the whole page wider than the screen: the page could be dragged
+   sideways into empty space, and it could not scroll all the way down to the
+   footer. Here the layer's box stops at the screen edge and clips the part of
+   the shadow that hangs over; the shadow itself is drawn exactly where it was. */
+@media (max-width: 768px) {
+    .hero-v2__dappled {
+        --dappled-w: min(140vw, 720px);
+        left: 0;
+        right: 0;
+        width: auto;
+        aspect-ratio: auto;
+        height: calc(var(--dappled-w) * 600 / 1008);
+        overflow-x: clip;
+        overflow-y: visible;
+    }
+
+    .hero-v2__dappled-canvas {
+        width: var(--dappled-w);
+        margin-left: calc(142vw - var(--dappled-w));
+    }
+}

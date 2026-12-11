@@ -217,6 +217,7 @@
         }
 
         const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const MAX_CANVAS_PX = 4096;
         renderer.setPixelRatio(dpr);
         renderer.setClearColor(0x000000, 0);
 
@@ -327,6 +328,11 @@
             canvasW = w;
             canvasH = h;
 
+            // On phones the cards are a vertical list and the canvas is as
+            // tall as the whole list. Keep that tall canvas within what every
+            // GPU can draw (MAX_CANVAS_PX high) by lowering the sharpness.
+            // The desktop carousel's canvas is wider than tall: unchanged.
+            renderer.setPixelRatio(h > w ? Math.min(dpr, MAX_CANVAS_PX / h) : dpr);
             renderer.setSize(w, h, false);
 
             // Pixel-space ortho centered on (0, 0); canvas top-left = (-W/2, +H/2).

@@ -22,6 +22,13 @@
 // Hooks for later per-card animations: the centred card gets `.is-focused`,
 // and after it has been held there for DWELL_MS it also gets `.is-dwelling`
 // and a `work-card:dwell` event (bubbles, detail: { card, index }).
+//
+// On phones (screens up to LIST_MAX_WIDTH wide) none of the above happens.
+// The cards are a plain list, one under the other (layout: "Work cards on
+// phones" in style.css): no pin, no growing or shrinking, no tilt, no sound.
+// Every card shows its details all the time (`.is-focused`), and while a card
+// is on screen it is `.is-dwelling`, so its coded animation
+// (asset/work-prototypes.js) plays by itself.
 (function () {
     const section = document.querySelector('.work-carousel-section');
     const wall = document.getElementById('work-wall');
@@ -63,6 +70,8 @@
     const PAPER_BOUNCE = 8.5;       // how fast it springs back (higher = quicker, tighter)
     const PAPER_DAMPING = 0.42;     // below 1 it overshoots and flutters; 1 = no overshoot
     const FOCUS_STICK = 0.56;       // a card stays the big one until the focus is this far past it
+    const LIST_MAX_WIDTH = 768;     // up to this screen width the cards are a plain vertical list (keep equal to the CSS)
+    const LIST_PLAY_AT = 0.35;      // list: a card's animation starts once this share of the card is on screen
 
     let travel = 0;                 // total pinned scroll distance, all phases
     let pinTop = 0;
@@ -126,7 +135,84 @@
         return true;
     }
 
+    // --- Phone list ---------------------------------------------------------
+    const listQuery = window.matchMedia ? window.matchMedia(`(max-width: ${LIST_MAX_WIDTH}px)`) : null;
+    let listMode = false;
+    let listWatcher = null;
+
+    function setDwelling(card, on) {
+        if (card.classList.contains('is-dwelling') === on) return;
+        card.classList.toggle('is-dwelling', on);
+        if (on) {
+            card.dispatchEvent(new CustomEvent('work-card:dwell', {
+                bubbles: true,
+                detail: { card, index: cards.indexOf(card) },
+            }));
+        }
+    }
+
+    function enterList() {
+        listMode = true;
+        wall.classList.add('is-list');
+        // Undo everything the carousel sets, so the CSS list layout is all
+        // that is left.
+        cancelAnimationFrame(animRaf);
+        animRaf = 0;
+        clearTimeout(dwellTimer);
+        clearTimeout(snapTimer);
+        focusIndex = -1;
+        landPending = -1;
+        gateY = null;
+        travel = 0;
+        stepPx = 0;
+        section.style.height = '';
+        section.style.marginTop = '';
+        section.style.marginBottom = '';
+        section.style.removeProperty('--work-pin-top');
+        wall.style.removeProperty('--work-canvas-top');
+        wall.style.removeProperty('--work-canvas-h');
+        if (header) {
+            header.style.opacity = '';
+            header.style.transform = '';
+        }
+        cards.forEach((card) => {
+            card.style.removeProperty('transform');
+            card.style.opacity = '';
+            card.style.setProperty('--work-card-scale', '1');
+            // A card at rest, for asset/work-shader.js.
+            card.__workPose = { tx: 0, ty: 0, scale: 1, opacity: 1, tilt: 0, roll: 0, perspective: TILT_PERSPECTIVE };
+            card.classList.add('is-focused');
+        });
+        if (typeof IntersectionObserver === 'function') {
+            listWatcher = new IntersectionObserver((entries) => {
+                entries.forEach((entry) => {
+                    if (!entry.isIntersecting) setDwelling(entry.target, false);
+                    else if (entry.intersectionRatio >= LIST_PLAY_AT) setDwelling(entry.target, true);
+                });
+            }, { threshold: [0, LIST_PLAY_AT] });
+            cards.forEach((card) => listWatcher.observe(card));
+        } else {
+            cards.forEach((card) => setDwelling(card, true));
+        }
+        window.dispatchEvent(new Event('work-carousel:move'));
+    }
+
+    function leaveList() {
+        listMode = false;
+        wall.classList.remove('is-list');
+        if (listWatcher) listWatcher.disconnect();
+        listWatcher = null;
+        cards.forEach((card) => card.classList.remove('is-focused', 'is-dwelling'));
+    }
+
     function measure() {
+        const wantList = !!(listQuery && listQuery.matches);
+        if (wantList) {
+            if (!listMode) enterList();
+            return;
+        }
+        if (listMode) leaveList();
+
         if (title) track.style.setProperty('--work-track-inset', `${title.getBoundingClientRect().left}px`);
         if (!cards.length) return;
 
@@ -325,6 +411,7 @@
 
     function animate(now) {
         animRaf = 0;
+        if (listMode) return;
         let running = tweenStep(expand, now);
         sides.forEach((tw) => { running = tweenStep(tw, now) || running; });
         running = stepPaper(now) || running;
@@ -351,7 +438,7 @@
 
     // Reads the scroll position and decides what should be big.
     function update() {
-        if (!cards.length) return;
+        if (!cards.length || listMode) return;
         const q = scrolled();
         const p = focusPoint(q);
         const first = lastQ === null;
@@ -390,7 +477,7 @@
     }
 
     function render() {
-        if (!cards.length) return;
+        if (!cards.length || listMode) return;
         const q = scrolled();
         const n = cards.length;
         const open = expand.value;
@@ -676,5 +763,6 @@
 
     window.addEventListener('resize', measure);
     window.addEventListener('load', measure);
+    if (listQuery && listQuery.addEventListener) listQuery.addEventListener('change', measure);
     measure();
 })();
