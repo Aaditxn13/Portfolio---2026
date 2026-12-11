@@ -1,7 +1,7 @@
 {
     "$schema": "node_modules/wrangler/config-schema.json",
 
-    // Cloudflare Pages project. Build first with: npm run build
+    // Cloudflare Pages project. Build with: npm run build:cloudflare
     "name": "adityaaa",
     "pages_build_output_dir": "./dist",
     "compatibility_date": "2026-11-01",

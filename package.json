@@ -2,9 +2,9 @@
   "scripts": {
     "case-study:sync": "node scripts/case-study-sync-server.mjs",
     "sync": "node scripts/case-study-sync-server.mjs",
-    "build": "node scripts/build-cloudflare.mjs",
-    "preview": "npm run build && wrangler pages dev",
-    "deploy": "npm run build && wrangler pages deploy"
+    "build:cloudflare": "node scripts/build-cloudflare.mjs",
+    "preview:cloudflare": "npm run build:cloudflare && wrangler pages dev",
+    "deploy:cloudflare": "npm run build:cloudflare && wrangler pages deploy"
   },
   "dependencies": {
     "@netlify/blobs": "^10.0.10"
