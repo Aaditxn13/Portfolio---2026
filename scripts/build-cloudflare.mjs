@@ -13,7 +13,11 @@
  *      whenever any file in asset/ changes.
  *   3. Makes a smaller WebP copy of each PNG/JPG and uses it where a page
  *      refers to the image by its full path. The original stays available.
- *   4. Writes the caching and security header rules (_headers), the list
+ *   4. Downloads the web fonts and script libraries the pages load from
+ *      other companies (Google Fonts, jsDelivr, cdnjs) and serves them
+ *      from this site too. If a download fails, that page simply keeps
+ *      the original address.
+ *   5. Writes the caching and security header rules (_headers), the list
  *      of addresses that run server code (_routes.json), a "page not found"
  *      page, and copies the server code to _worker.js.
  *
@@ -50,6 +54,17 @@ const CDN_PREFIXES = [
     /https:\/\/cdn\.jsdelivr\.net\/gh\/Aaditxn13\/Portfolio---2026@[0-9a-f]{7,40}\//gi,
     /https:\/\/aaditxn13\.github\.io\/Portfolio---2026\//gi
 ];
+
+// Files the pages load from other companies' servers.
+const EXTERNAL_SCRIPT = /https:\/\/(?:cdn\.jsdelivr\.net\/npm|cdnjs\.cloudflare\.com\/ajax\/libs|unpkg\.com)\/[^"'`\s<>()]+?\.js(?![A-Za-z0-9_.-])/g;
+const EXTERNAL_FONT_CSS = /https:\/\/fonts\.googleapis\.com\/css2?\?[^"'`\s<>]+/g;
+const FONT_FILE = /https:\/\/fonts\.gstatic\.com\/[^"'`\s<>()]+/g;
+const FONT_HINT = /[ \t]*<link\b[^>]*\brel=["'](?:preconnect|dns-prefetch)["'][^>]*\bhref=["']https:\/\/fonts\.(?:googleapis|gstatic)\.com[^"']*["'][^>]*>[ \t]*\r?\n?/gi;
+// Google Fonts sends the compact modern font format only to browsers it
+// recognises, so the build introduces itself as one.
+const BROWSER_UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+// Downloads are kept here so later builds do not need the network.
+const DOWNLOAD_CACHE = path.join(ROOT, 'node_modules', '.cache', 'cloudflare-build');
 
 const NOT_FOUND_PAGE = `<!DOCTYPE html>
 <html lang="en">
@@ -99,6 +114,73 @@ async function copyInto(srcAbs, destAbs) {
     await fs.copyFile(srcAbs, destAbs);
 }
 
+const sha = (value, length) => createHash('sha256').update(value).digest('hex').slice(0, length);
+
+async function download(url) {
+    const cached = path.join(DOWNLOAD_CACHE, sha(url, 32));
+    try { return await fs.readFile(cached); } catch { /* not downloaded yet */ }
+    const response = await fetch(url, {
+        headers: { 'user-agent': BROWSER_UA },
+        signal: AbortSignal.timeout(30_000)
+    });
+    if (!response.ok) throw new Error(`${response.status} for ${url}`);
+    const body = Buffer.from(await response.arrayBuffer());
+    if (!body.byteLength) throw new Error(`empty answer for ${url}`);
+    await fs.mkdir(DOWNLOAD_CACHE, { recursive: true });
+    await fs.writeFile(cached, body);
+    return body;
+}
+
+/**
+ * Finds every outside font stylesheet and script library mentioned in the
+ * given text files, saves a copy under dist/_a/ and returns
+ * Map(original address as written -> address on this site).
+ */
+async function localiseExternal(textFiles) {
+    const found = new Set();
+    for (const file of textFiles) {
+        const text = await fs.readFile(file, 'utf8');
+        for (const pattern of [EXTERNAL_SCRIPT, EXTERNAL_FONT_CSS]) {
+            for (const match of text.matchAll(pattern)) found.add(match[0]);
+        }
+    }
+    const replacements = new Map();
+    const failures = [];
+    let bytes = 0;
+    for (const written of [...found].sort()) {
+        try {
+            if (written.startsWith('https://fonts.googleapis.com/')) {
+                let css = (await download(written.replace(/&amp;/g, '&'))).toString('utf8');
+                const fontUrls = [...new Set(css.match(FONT_FILE) || [])];
+                if (!fontUrls.length) throw new Error('no font files listed');
+                for (const fontUrl of fontUrls) {
+                    const ext = path.extname(new URL(fontUrl).pathname) || '.woff2';
+                    const target = `_a/fonts/${sha(fontUrl, 16)}${ext}`;
+                    const font = await download(fontUrl);
+                    await fs.mkdir(path.join(DIST, '_a', 'fonts'), { recursive: true });
+                    await fs.writeFile(path.join(DIST, target), font);
+                    css = css.split(fontUrl).join(`/${target}`);
+                    bytes += font.byteLength;
+                }
+                const target = `_a/fonts/${sha(css, 10)}.css`;
+                await fs.writeFile(path.join(DIST, target), css);
+                replacements.set(written, `/${target}`);
+            } else {
+                const body = await download(written);
+                const name = path.posix.basename(new URL(written).pathname);
+                const target = `_a/vendor/${sha(body, 10)}/${name}`;
+                await fs.mkdir(path.dirname(path.join(DIST, target)), { recursive: true });
+                await fs.writeFile(path.join(DIST, target), body);
+                replacements.set(written, `/${target}`);
+                bytes += body.byteLength;
+            }
+        } catch (error) {
+            failures.push(`${written.slice(0, 90)} (${error.message})`);
+        }
+    }
+    return { replacements, failures, bytes };
+}
+
 async function main() {
     const started = Date.now();
     await fs.rm(DIST, { recursive: true, force: true });
@@ -127,6 +209,9 @@ async function main() {
         hash.update(toPosix(path.relative(DIST, file)));
         hash.update(await fs.readFile(file));
     }
+    // This script changes what ends up inside those files (addresses are
+    // rewritten), so a change here must give a new version too.
+    hash.update(await fs.readFile(fileURLToPath(import.meta.url)));
     const version = hash.digest('hex').slice(0, 10);
     const PIN = `/_a/${version}/`;
     const MEDIA_PIN = `/v/${version}/`;
@@ -181,10 +266,24 @@ async function main() {
     const relativeAttr = /((?:\b(?:src|href|poster|data-src|data-poster|content)\s*=\s*["'])|(?:url\(\s*["']?))(?:\.\/)?(asset\/)/gi;
     const hintLink = /[ \t]*<link\b[^>]*\brel=["'](?:preconnect|dns-prefetch)["'][^>]*\bhref=["']https:\/\/(?:cdn\.jsdelivr\.net|aaditxn13\.github\.io)[^"']*["'][^>]*>[ \t]*\r?\n?/gi;
 
+    const textFiles = [];
+    for (const file of await walk(DIST)) {
+        if (!TEXT_EXTENSIONS.has(path.extname(file).toLowerCase())) continue;
+        if ((await fs.stat(file)).size > MAX_TEXT_BYTES) continue;
+        textFiles.push(file);
+    }
+    const external = await localiseExternal(textFiles);
+    // Longest first, so one address that begins like another is not cut short.
+    const externalRules = [...external.replacements.entries()].sort((a, b) => b[0].length - a[0].length);
+
     function rewrite(text, relPath) {
         const ext = path.extname(relPath).toLowerCase();
         let out = text;
         if (ext === '.html') out = out.replace(hintLink, '');
+        for (const [from, to] of externalRules) out = out.split(from).join(to);
+        // The "connect early to Google Fonts" hints are only useful while a
+        // page still loads something from there.
+        if (ext === '.html' && !out.includes('https://fonts.googleapis.com/css')) out = out.replace(FONT_HINT, '');
         for (const prefix of CDN_PREFIXES) out = out.replace(prefix, PIN);
         // Pages and root stylesheets sit at the top level, so "asset/…" there
         // means "/asset/…". Stylesheets inside asset/ use paths relative to
@@ -199,11 +298,8 @@ async function main() {
     }
 
     let rewrittenFiles = 0;
-    for (const file of await walk(DIST)) {
+    for (const file of textFiles) {
         const rel = toPosix(path.relative(DIST, file));
-        if (!TEXT_EXTENSIONS.has(path.extname(file).toLowerCase())) continue;
-        const stat = await fs.stat(file);
-        if (stat.size > MAX_TEXT_BYTES) continue;
         const before = await fs.readFile(file, 'utf8');
         let after = rewrite(before, rel);
         if (rel === 'asset/head-boot.js') {
@@ -224,10 +320,13 @@ async function main() {
         pinnedCount += 1;
     }
 
-    /* ---- 6. header and redirect rules ---- */
-    const dayCache = rootFiles
-        .filter((name) => /\.(css|js)$/.test(name) && name !== 'analytics-sw.js')
-        .map((name) => `/${name}\n  Cache-Control: public, max-age=86400`);
+    /* ---- 6. header rules ---- */
+    // Pages, style.css, script.js and the other top-level files get no rule
+    // here on purpose: Cloudflare then makes browsers check them on every
+    // visit (a tiny "unchanged" answer when nothing changed). They name the
+    // current /_a/<version>/ folder, and the previous folder disappears with
+    // each publish, so a copy kept by the browser would point at files that
+    // no longer exist.
     const headers = [
         '# Generated by scripts/build-cloudflare.mjs. Do not edit by hand.',
         '',
@@ -239,7 +338,6 @@ async function main() {
         '/_a/*',
         '  Cache-Control: public, max-age=31536000, immutable',
         '',
-        ...dayCache.flatMap((rule) => [rule, '']),
         '/analytics.html',
         '  Cache-Control: no-store',
         '  X-Robots-Tag: noindex, nofollow, noarchive',
@@ -300,6 +398,8 @@ async function main() {
     console.log(`  files              ${all.length} (${mb(total)})`);
     console.log(`  largest file       ${largest.file} (${mb(largest.size)})`);
     console.log(`  WebP copies        ${webpFor.size} images, ${kb(imageBytesBefore)} -> ${kb(imageBytesAfter)}`);
+    console.log(`  fonts + libraries  ${external.replacements.size} now served from this site (${kb(external.bytes)})`);
+    for (const failure of external.failures) console.log(`  note: could not fetch, left as it was: ${failure}`);
     console.log(`  text files updated ${rewrittenFiles}, versioned files ${pinnedCount}`);
     if (leftovers.length) {
         console.log(`  note: old CDN addresses still mentioned in: ${leftovers.join(', ')}`);
