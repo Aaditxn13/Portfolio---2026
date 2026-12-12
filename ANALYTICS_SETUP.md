@@ -1,28 +1,31 @@
 # Portfolio analytics setup
 
-The portfolio now sends first-party, anonymous events to Netlify and stores them
-in the `portfolio-analytics` Netlify Blobs store. The private dashboard is at
-`/analytics`.
+The portfolio sends first-party, anonymous events to its own server code on
+Cloudflare (`cloudflare/worker.js`), which stores them in the
+`portfolio-analytics` D1 database. The private dashboard is at `/analytics`.
 
 ## Enable the dashboard
 
-1. In Netlify, open **Project configuration → Environment variables**.
-2. Add `ANALYTICS_PASSWORD` with a long private password.
-3. Optionally add `ANALYTICS_SECRET` with a different long random value.
-4. Trigger a new production deploy so the functions receive the variables.
-5. Visit `https://your-domain.com/analytics` and sign in.
+1. In Cloudflare, open **Workers & Pages → adityaaa → Settings → Variables and
+   secrets**.
+2. Add a **Secret** named `ANALYTICS_PASSWORD` with a long private password.
+3. Optionally add a secret `ANALYTICS_SECRET` with a different long random value.
+4. Publish the site again (Deployments → ⋯ → Retry deployment, or push any
+   change to `main`) so the server code receives the values.
+5. Visit `https://adityaaa.com/analytics` and sign in.
 
 Never commit the real values. `.env.example` contains placeholders only.
 
 ## View it locally
 
-1. Copy `.env.example` to `.env` and replace both placeholder values.
-2. Run `npx netlify-cli dev` from the project folder.
-3. Open `http://localhost:8888/analytics`.
+1. Copy `.env.example` to `.dev.vars` and replace both placeholder values.
+2. The first time only, create the local database:
+   `npx wrangler d1 execute portfolio-analytics --local --file cloudflare/schema.sql`
+3. Run `npm run preview:cloudflare` from the project folder.
+4. Open the address it prints, followed by `/analytics`.
 
-Use Netlify Dev instead of a basic static file server because the dashboard
-needs the analytics functions, redirects, environment variables, and Blobs
-runtime.
+Use this instead of a basic static file server because the dashboard needs the
+server code, the database and the password.
 
 ## Install the app
 
