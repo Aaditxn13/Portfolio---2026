@@ -78,7 +78,7 @@
         authScreen.hidden = false;
         setupNote.hidden = true;
         loginForm.hidden = false;
-        authDescription.textContent = message || "Enter the password you set in Netlify to continue.";
+        authDescription.textContent = message || "Enter your dashboard password to continue.";
         window.setTimeout(function () {
             document.getElementById("dashboard-password").focus();
         }, 50);
