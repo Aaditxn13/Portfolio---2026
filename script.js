@@ -4188,8 +4188,8 @@ scheduleDeferredHeroEffects();
    stay hidden while the footer is on screen so they never sit on top of it.
 
    Time and time zone come from the visitor's own device. The city comes from
-   /api/where (netlify/functions/where.mjs), which only exists on the live
-   Netlify site; anywhere else (a local preview), or if it has no answer, the
+   /api/where (cloudflare/worker.js), which only exists on the live
+   site; anywhere else (a local preview), or if it has no answer, the
    city named by the device's time zone is shown instead ("Asia/Kolkata" ->
    "Kolkata", with no country code). To preview a place by hand, add
    ?city=Bangalore&country=IN to the address; a local preview remembers it.
