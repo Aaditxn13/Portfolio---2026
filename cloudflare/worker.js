@@ -25,7 +25,6 @@ const SESSION_COOKIE = "as_analytics_session";
 const SESSION_DURATION_SECONDS = 60 * 60 * 24;
 const DAY = 86_400_000;
 const VALID_RANGES = new Set([7, 30, 90, 365]);
-const MAX_EVENTS = 15_000;
 
 const ALLOWED_EVENTS = new Set([
     "page_view",
@@ -381,9 +380,9 @@ function handleLogout(request) {
 
 /* ---------- /api/analytics (dashboard numbers) ---------- */
 
-function increment(map, key) {
+function increment(map, key, amount = 1) {
     const label = key || "Unknown";
-    map.set(label, (map.get(label) || 0) + 1);
+    map.set(label, (map.get(label) || 0) + amount);
 }
 
 function ranked(map, limit = 8) {
@@ -409,119 +408,153 @@ function referrerLabel(referrer) {
     return referrer.split("/")[0].replace(/^www\./, "");
 }
 
-async function readEvents(env, cutoffIso) {
-    const { results } = await env.DB.prepare(
-        `SELECT id, event, timestamp, visitor_id AS visitorId, session_id AS sessionId,
-                path, title, referrer, target, value, device, browser,
-                country, country_code AS countryCode, city
-           FROM events
-          WHERE timestamp >= ?1
-          ORDER BY timestamp DESC
-          LIMIT ?2`
-    ).bind(cutoffIso, MAX_EVENTS).all();
-    return (results || []).reverse();
-}
+// The report is put together by the database, not by this code. With a
+// year of history, loading every event into the Worker would not fit in the
+// processing time a free Cloudflare plan allows per request.
+async function buildReport(env, days) {
+    const start = new Date();
+    start.setUTCHours(0, 0, 0, 0);
+    start.setUTCDate(start.getUTCDate() - days + 1);
+    const cutoff = start.toISOString();
+    const db = env.DB;
 
-export function aggregate(events, days) {
-    const pageViews = events.filter((event) => event.event === "page_view");
-    const visitorIds = new Set(pageViews.map((event) => event.visitorId));
-    const sessionIds = new Set(pageViews.map((event) => event.sessionId));
-    const downloads = events.filter((event) => event.event === "resume_download");
-    const engaged = new Set(
-        events.filter((event) => event.event === "engaged_30s").map((event) => event.sessionId)
-    );
+    const [totalsResult, dailyResult, viewsResult, visitorsResult] = await db.batch([
+        db.prepare(
+            `SELECT COUNT(DISTINCT CASE WHEN event = 'page_view' THEN visitor_id END) AS visitors,
+                    COUNT(DISTINCT CASE WHEN event = 'page_view' THEN session_id END) AS sessions,
+                    COALESCE(SUM(event = 'page_view'), 0) AS pageViews,
+                    COALESCE(SUM(event = 'resume_download'), 0) AS resumeDownloads,
+                    COUNT(DISTINCT CASE WHEN event = 'resume_download' THEN visitor_id END) AS downloaders,
+                    COUNT(DISTINCT CASE WHEN event = 'engaged_30s' THEN session_id END) AS engagedSessions
+               FROM events
+              WHERE timestamp >= ?1`
+        ).bind(cutoff),
+        db.prepare(
+            `SELECT substr(timestamp, 1, 10) AS date,
+                    SUM(event = 'page_view') AS views,
+                    COUNT(DISTINCT CASE WHEN event = 'page_view' THEN visitor_id END) AS visitors,
+                    SUM(event = 'resume_download') AS downloads
+               FROM events
+              WHERE timestamp >= ?1
+              GROUP BY date`
+        ).bind(cutoff),
+        // Page views counted per combination of the things the report breaks
+        // them down by. A few hundred rows, however many views there are.
+        db.prepare(
+            `SELECT path, referrer, country, device, browser, COUNT(*) AS views
+               FROM events
+              WHERE timestamp >= ?1 AND event = 'page_view'
+              GROUP BY path, referrer, country, device, browser`
+        ).bind(cutoff),
+        db.prepare(
+            `SELECT visitor_id AS visitorId,
+                    MIN(timestamp) AS firstSeen,
+                    MAX(timestamp) AS lastSeen,
+                    COUNT(DISTINCT session_id) AS sessions,
+                    SUM(event = 'page_view') AS pageViews,
+                    MAX(event = 'resume_download') AS resumeDownloaded,
+                    MAX(event = 'engaged_30s') AS engaged
+               FROM events
+              WHERE timestamp >= ?1
+              GROUP BY visitor_id
+              ORDER BY lastSeen DESC, firstSeen ASC
+              LIMIT 80`
+        ).bind(cutoff)
+    ]);
+
+    const totals = totalsResult.results?.[0] || {};
+    const visitorRows = visitorsResult.results || [];
+
+    const timelineMap = new Map();
+    for (let index = 0; index < days; index += 1) {
+        const date = new Date(start.getTime() + index * DAY).toISOString().slice(0, 10);
+        timelineMap.set(date, { date, views: 0, visitors: 0, downloads: 0 });
+    }
+    for (const row of dailyResult.results || []) {
+        const day = timelineMap.get(row.date);
+        if (!day) continue;
+        day.views = row.views || 0;
+        day.visitors = row.visitors || 0;
+        day.downloads = row.downloads || 0;
+    }
 
     const pages = new Map();
     const referrers = new Map();
     const countries = new Map();
     const devices = new Map();
     const browsers = new Map();
-    const timelineMap = new Map();
-    const visitors = new Map();
-
-    const start = new Date();
-    start.setUTCHours(0, 0, 0, 0);
-    start.setUTCDate(start.getUTCDate() - days + 1);
-    for (let index = 0; index < days; index += 1) {
-        const date = new Date(start.getTime() + index * DAY).toISOString().slice(0, 10);
-        timelineMap.set(date, { date, views: 0, visitors: new Set(), downloads: 0 });
+    for (const row of viewsResult.results || []) {
+        increment(pages, pageLabel(row.path), row.views);
+        increment(referrers, referrerLabel(row.referrer), row.views);
+        increment(countries, row.country, row.views);
+        increment(devices, row.device, row.views);
+        increment(browsers, row.browser, row.views);
     }
 
-    events.forEach((event) => {
-        const date = String(event.timestamp).slice(0, 10);
-        const day = timelineMap.get(date);
-        if (day) {
-            if (event.event === "page_view") {
-                day.views += 1;
-                day.visitors.add(event.visitorId);
-            }
-            if (event.event === "resume_download") day.downloads += 1;
+    // Details for the listed visitors only: where each one first arrived
+    // from, and which pages they looked at, in the order they opened them.
+    const firstEvent = new Map();
+    const pagesSeen = new Map();
+    if (visitorRows.length) {
+        const ids = visitorRows.map((row) => row.visitorId);
+        const marks = ids.map((_, index) => `?${index + 2}`).join(", ");
+        const [firstResult, pagesResult] = await db.batch([
+            db.prepare(
+                `SELECT visitor_id AS visitorId, MIN(timestamp) AS firstSeen,
+                        country, city, device, browser, referrer
+                   FROM events
+                  WHERE timestamp >= ?1 AND visitor_id IN (${marks})
+                  GROUP BY visitor_id`
+            ).bind(cutoff, ...ids),
+            db.prepare(
+                `SELECT visitor_id AS visitorId, path, MIN(timestamp) AS firstView
+                   FROM events
+                  WHERE timestamp >= ?1 AND event = 'page_view' AND visitor_id IN (${marks})
+                  GROUP BY visitor_id, path
+                  ORDER BY firstView`
+            ).bind(cutoff, ...ids)
+        ]);
+        for (const row of firstResult.results || []) firstEvent.set(row.visitorId, row);
+        for (const row of pagesResult.results || []) {
+            if (!pagesSeen.has(row.visitorId)) pagesSeen.set(row.visitorId, new Set());
+            pagesSeen.get(row.visitorId).add(pageLabel(row.path));
         }
+    }
 
-        if (event.event === "page_view") {
-            increment(pages, pageLabel(event.path));
-            increment(referrers, referrerLabel(event.referrer));
-            increment(countries, event.country);
-            increment(devices, event.device);
-            increment(browsers, event.browser);
-        }
-
-        const current = visitors.get(event.visitorId) || {
-            visitorId: event.visitorId,
-            firstSeen: event.timestamp,
-            lastSeen: event.timestamp,
-            sessions: new Set(),
-            pages: new Set(),
-            pageViews: 0,
-            country: event.country || "Unknown",
-            city: event.city || "",
-            device: event.device || "Unknown",
-            browser: event.browser || "Unknown",
-            referrer: referrerLabel(event.referrer),
-            resumeDownloaded: false,
-            engaged: false
+    const recentVisitors = visitorRows.map((row) => {
+        const first = firstEvent.get(row.visitorId) || {};
+        return {
+            visitorId: row.visitorId.slice(0, 8),
+            firstSeen: row.firstSeen,
+            lastSeen: row.lastSeen,
+            sessions: row.sessions || 0,
+            pages: [...(pagesSeen.get(row.visitorId) || [])],
+            pageViews: row.pageViews || 0,
+            country: first.country || "Unknown",
+            city: first.city || "",
+            device: first.device || "Unknown",
+            browser: first.browser || "Unknown",
+            referrer: referrerLabel(first.referrer),
+            resumeDownloaded: Boolean(row.resumeDownloaded),
+            engaged: Boolean(row.engaged)
         };
-        if (new Date(event.timestamp) < new Date(current.firstSeen)) current.firstSeen = event.timestamp;
-        if (new Date(event.timestamp) > new Date(current.lastSeen)) current.lastSeen = event.timestamp;
-        current.sessions.add(event.sessionId);
-        if (event.event === "page_view") {
-            current.pages.add(pageLabel(event.path));
-            current.pageViews += 1;
-        }
-        if (event.event === "resume_download") current.resumeDownloaded = true;
-        if (event.event === "engaged_30s") current.engaged = true;
-        visitors.set(event.visitorId, current);
     });
 
-    const recentVisitors = [...visitors.values()]
-        .sort((a, b) => new Date(b.lastSeen) - new Date(a.lastSeen))
-        .slice(0, 80)
-        .map((visitor) => ({
-            ...visitor,
-            visitorId: visitor.visitorId.slice(0, 8),
-            sessions: visitor.sessions.size,
-            pages: [...visitor.pages]
-        }));
-
+    const visitors = totals.visitors || 0;
     return {
         generatedAt: new Date().toISOString(),
         range: days,
         metrics: {
-            visitors: visitorIds.size,
-            sessions: sessionIds.size,
-            pageViews: pageViews.length,
-            resumeDownloads: downloads.length,
-            downloadRate: visitorIds.size
-                ? Number(((new Set(downloads.map((event) => event.visitorId)).size / visitorIds.size) * 100).toFixed(1))
+            visitors,
+            sessions: totals.sessions || 0,
+            pageViews: totals.pageViews || 0,
+            resumeDownloads: totals.resumeDownloads || 0,
+            downloadRate: visitors
+                ? Number((((totals.downloaders || 0) / visitors) * 100).toFixed(1))
                 : 0,
-            engagedSessions: engaged.size
+            engagedSessions: totals.engagedSessions || 0
         },
-        timeline: [...timelineMap.values()].map((day) => ({
-            date: day.date,
-            views: day.views,
-            visitors: day.visitors.size,
-            downloads: day.downloads
-        })),
+        timeline: [...timelineMap.values()],
         topPages: ranked(pages),
         referrers: ranked(referrers),
         countries: ranked(countries),
@@ -545,13 +578,9 @@ async function handleReport(request, env, ctx, url) {
 
     const requestedDays = Number(url.searchParams.get("days") || 30);
     const days = VALID_RANGES.has(requestedDays) ? requestedDays : 30;
-    const cutoffDate = new Date();
-    cutoffDate.setUTCHours(0, 0, 0, 0);
-    cutoffDate.setUTCDate(cutoffDate.getUTCDate() - days + 1);
 
     try {
-        const events = await readEvents(env, cutoffDate.toISOString());
-        return json(aggregate(events, days));
+        return json(await buildReport(env, days));
     } catch (error) {
         console.error("Analytics read failed", error);
         return json({ error: "Analytics data could not be loaded." }, 503);

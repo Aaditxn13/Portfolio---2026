@@ -19,6 +19,9 @@ CREATE TABLE IF NOT EXISTS events (
 );
 
 CREATE INDEX IF NOT EXISTS events_timestamp ON events (timestamp);
+-- Lets the report look up the handful of visitors it lists without reading
+-- every event.
+CREATE INDEX IF NOT EXISTS events_visitor ON events (visitor_id, timestamp);
 
 -- Per-minute request counters for the soft rate limit. "key" is the kind of
 -- request plus a one-way fingerprint of the visitor's address.
