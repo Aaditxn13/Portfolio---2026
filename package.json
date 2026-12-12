@@ -6,9 +6,6 @@
     "preview:cloudflare": "npm run build:cloudflare && wrangler pages dev",
     "deploy:cloudflare": "npm run build:cloudflare && wrangler pages deploy"
   },
-  "dependencies": {
-    "@netlify/blobs": "^10.0.10"
-  },
   "devDependencies": {
     "sharp": "^0.35.6",
     "wrangler": "^4.173.1"
