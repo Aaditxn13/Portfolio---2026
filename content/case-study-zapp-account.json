@@ -730,7 +730,7 @@
         {
           "uid": "ba2mt5qup",
           "type": "text",
-          "body": "A big thanks to&nbsp;<a class=\"cs-inline-link\" data-pill-label=\"Ishant\" data-pill-image=\"cs-asset:zapp-account:1782831385970:bh0cy6z8j\" data-href=\"https://ishantp.com/\" href=\"https://ishantp.com/\" target=\"_blank\" rel=\"noopener noreferrer\">Ishant</a> on leading the direction of this project and guiding on my first big launch"
+          "body": "A big thanks to&nbsp;<a class=\"cs-inline-link\" data-pill-size=\"large-inline\" data-pill-label=\"Checkout Ishant's Work\" data-pill-emoji=\"🎮\" data-pill-accent=\"#ff8a3c\" data-pill-ring=\"#ff8a3c\" data-pill-image=\"cs-asset:zapp-account:1782831385970:bh0cy6z8j\" data-href=\"https://ishantp.com/\" href=\"https://ishantp.com/\" target=\"_blank\" rel=\"noopener noreferrer\">Ishant</a> on leading the direction of this project and guiding on my first big launch"
         },
         {
           "uid": "b7my9799f",
@@ -743,8 +743,8 @@
     }
   ],
   "__editor": {
-    "repoVersion": 1783492789998,
-    "syncedAt": "2026-07-08T06:39:49.998Z",
+    "repoVersion": 1797185314275,
+    "syncedAt": "2026-12-13T18:08:34.000Z",
     "dirty": false
   }
 }

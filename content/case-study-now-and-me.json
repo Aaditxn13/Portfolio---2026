@@ -355,7 +355,7 @@
         {
           "uid": "be3svpjfw",
           "type": "text",
-          "body": "This was a key visual design project I got to be a part of with an amazing team,&nbsp;<a class=\"cs-inline-link\" data-pill-label=\"Checkout Ishant's work\" data-pill-image=\"cs-asset:zapp-account:1782587619171:bxrgjdpsm\" data-href=\"https://ishantp.com/\" href=\"https://ishantp.com/\" target=\"_blank\" rel=\"noopener noreferrer\">Ishant</a>&nbsp;leading the motion design along with <strong>Vibhore</strong> on leading the direction of this project.",
+          "body": "This was a key visual design project I got to be a part of with an amazing team<br><a class=\"cs-inline-link\" data-pill-size=\"large\" data-pill-label=\"Checkout Ishant's Work\" data-pill-emoji=\"🎮\" data-pill-accent=\"#ff8a3c\" data-pill-ring=\"#ff8a3c\" data-pill-image=\"cs-asset:zapp-account:1782587619171:bxrgjdpsm\" data-href=\"https://ishantp.com/\" href=\"https://ishantp.com/\" target=\"_blank\" rel=\"noopener noreferrer\">Ishant</a> <a class=\"cs-inline-link\" data-pill-size=\"large\" data-pill-label=\"Checkout Vibhore's Work\" data-pill-emoji=\"🚀\" data-pill-accent=\"#72c5f9\" data-pill-ring=\"#72c5f9\" data-pill-image=\"cs-asset:growth-experiments:1797183000000:bvibhoreav\" data-href=\"https://vibhoresinghal.com/reelsfolio/\" href=\"https://vibhoresinghal.com/reelsfolio/\" target=\"_blank\" rel=\"noopener noreferrer\">Vibhore</a><br>leading the motion design and the direction of this project.",
           "spaceBefore": 0
         },
         {
@@ -369,8 +369,8 @@
     }
   ],
   "__editor": {
-    "repoVersion": 1782837686360,
-    "syncedAt": "2026-06-30T16:41:26.360Z",
+    "repoVersion": 1797185420631,
+    "syncedAt": "2026-12-13T18:10:20.000Z",
     "dirty": false
   }
 }

@@ -1425,6 +1425,22 @@ body.resume-modal-open {
         left bottom / var(--dot-step) var(--dot) repeat-x;
 }
 
+/* "Zeta" is a link to Zeta's website. The line itself ignores the pointer
+   (so it never gets in the way of the hero), only the word takes clicks.
+   On hover it turns the site's orange, dots included. */
+.hero-v2__credit a {
+    color: inherit;
+    text-decoration: none;
+    pointer-events: auto;
+    cursor: pointer;
+    transition: color 0.2s ease;
+}
+
+.hero-v2__credit a:hover,
+.hero-v2__credit a:focus-visible {
+    color: #ff7438;
+}
+
 /* Stickers near top-right of the headline ---------------------------------- */
 .hero-v2__stickers {
     position: absolute;
@@ -6116,8 +6132,15 @@ body.night-mode::before {
     margin: 0.6em 1.3em 0.6em 0;
 }
 
-.cs-inline-link[data-pill-size="large"] {
+.cs-inline-link[data-pill-size^="large"] {
     --cs-avatar: 2.4;
+}
+
+/* The same larger photo for a name that stays inside a sentence
+   (data-pill-size="large-inline"). */
+.cs-inline-link[data-pill-size="large-inline"] {
+    gap: 0.5em;
+    margin: 0.3em 0.15em;
 }
 
 /* A coloured ring around the photo (data-pill-ring="#rrggbb"; the script
