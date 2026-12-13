@@ -657,6 +657,47 @@ if (headerMount) {
 }
 
 
+// My social links (email, LinkedIn, X). Written once and shown in the footer
+// and wherever a page has a [data-social-links] placeholder (the About intro).
+const SOCIAL_LINKS_HTML = `
+    <!-- Email, LinkedIn, X, all drawn on one 24px grid. Email and X are
+         line drawings with one shared line weight (stroke-width on their
+         <g>); LinkedIn is the solid "in". -->
+    <a href="mailto:aaditxn@gmail.com" class="footer-meta-social" aria-label="Email me">
+        <svg viewBox="0 0 32 32" width="32" height="32" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <rect x="1.33" y="1.33" width="29.33" height="29.33" rx="8" fill="#726653"/>
+            <g transform="translate(7.6 7.6) scale(0.7)" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="5" width="18" height="14" rx="2.5"/>
+                <path d="M3.5 7.5 12 13l8.5-5.5"/>
+            </g>
+        </svg>
+    </a>
+    <a href="https://www.linkedin.com/in/adityasad/" class="footer-meta-social" aria-label="LinkedIn (opens in a new tab)" target="_blank" rel="noopener noreferrer">
+        <svg viewBox="0 0 32 32" width="32" height="32" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <rect x="1.33" y="1.33" width="29.33" height="29.33" rx="8" fill="#726653"/>
+            <g transform="translate(7.6 7.6) scale(0.7)" fill="#ffffff" stroke="#ffffff" stroke-width="1" stroke-linejoin="round">
+                <circle cx="5" cy="4.6" r="2.3"/>
+                <rect x="2.7" y="9.5" width="4.6" height="11.8"/>
+                <path d="M10 9.5h4.4v1.4c1-1.2 2.2-1.9 3.7-1.9 2.5 0 3.9 1.8 3.9 4.4v7.9h-4.6v-7a1.5 1.5 0 0 0-3 0v7H10z"/>
+            </g>
+        </svg>
+    </a>
+    <a href="https://x.com/aaadit_s" class="footer-meta-social" aria-label="X (opens in a new tab)" target="_blank" rel="noopener noreferrer">
+        <svg viewBox="0 0 32 32" width="32" height="32" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <rect x="1.33" y="1.33" width="29.33" height="29.33" rx="8" fill="#726653"/>
+            <g transform="translate(7.6 7.6) scale(0.7)" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M3.5 4 15 20h5.5L9 4z"/>
+                <path d="M3.5 20l6.86-6.456"/>
+                <path d="M13.64 10.456 20.5 4"/>
+            </g>
+        </svg>
+    </a>
+`;
+
+document.querySelectorAll('[data-social-links]').forEach((mount) => {
+    mount.innerHTML = SOCIAL_LINKS_HTML;
+});
+
 const footerMounts = document.querySelectorAll('[data-site-footer]');
 
 footerMounts.forEach(mount => {
@@ -697,38 +738,7 @@ footerMounts.forEach(mount => {
 
                 <div class="footer-meta">
                     <div class="footer-meta-socials">
-                        <!-- Email, LinkedIn, X, all drawn on one 24px grid. Email and X are
-                             line drawings with one shared line weight (stroke-width on their
-                             <g>); LinkedIn is the solid "in". -->
-                        <a href="mailto:aaditxn@gmail.com" class="footer-meta-social" aria-label="Email me">
-                            <svg viewBox="0 0 32 32" width="32" height="32" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-                                <rect x="1.33" y="1.33" width="29.33" height="29.33" rx="8" fill="#726653"/>
-                                <g transform="translate(7.6 7.6) scale(0.7)" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
-                                    <rect x="3" y="5" width="18" height="14" rx="2.5"/>
-                                    <path d="M3.5 7.5 12 13l8.5-5.5"/>
-                                </g>
-                            </svg>
-                        </a>
-                        <a href="https://www.linkedin.com/in/adityasad/" class="footer-meta-social" aria-label="LinkedIn (opens in a new tab)" target="_blank" rel="noopener noreferrer">
-                            <svg viewBox="0 0 32 32" width="32" height="32" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-                                <rect x="1.33" y="1.33" width="29.33" height="29.33" rx="8" fill="#726653"/>
-                                <g transform="translate(7.6 7.6) scale(0.7)" fill="#ffffff" stroke="#ffffff" stroke-width="1" stroke-linejoin="round">
-                                    <circle cx="5" cy="4.6" r="2.3"/>
-                                    <rect x="2.7" y="9.5" width="4.6" height="11.8"/>
-                                    <path d="M10 9.5h4.4v1.4c1-1.2 2.2-1.9 3.7-1.9 2.5 0 3.9 1.8 3.9 4.4v7.9h-4.6v-7a1.5 1.5 0 0 0-3 0v7H10z"/>
-                                </g>
-                            </svg>
-                        </a>
-                        <a href="https://x.com/aaadit_s" class="footer-meta-social" aria-label="X (opens in a new tab)" target="_blank" rel="noopener noreferrer">
-                            <svg viewBox="0 0 32 32" width="32" height="32" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-                                <rect x="1.33" y="1.33" width="29.33" height="29.33" rx="8" fill="#726653"/>
-                                <g transform="translate(7.6 7.6) scale(0.7)" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
-                                    <path d="M3.5 4 15 20h5.5L9 4z"/>
-                                    <path d="M3.5 20l6.86-6.456"/>
-                                    <path d="M13.64 10.456 20.5 4"/>
-                                </g>
-                            </svg>
-                        </a>
+                        ${SOCIAL_LINKS_HTML}
                     </div>
                 </div>
 

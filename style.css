@@ -526,6 +526,22 @@ body {
     cursor: none;
 }
 
+/* Text on the site cannot be selected or copied by dragging over it.
+   Fields you type in stay usable, and so does the case-study editor's edit
+   mode (it turns selection back on further down). */
+body {
+    -webkit-user-select: none;
+    user-select: none;
+}
+
+input,
+textarea,
+select,
+[contenteditable]:not([contenteditable="false"]) {
+    -webkit-user-select: text;
+    user-select: text;
+}
+
 body a, body button, body [role="button"], body input, body textarea, body select {
     cursor: none;
 }
@@ -7873,6 +7889,13 @@ body.about-page .footer-grass-scene {
     font-weight: var(--type-lead-weight);
     color: #8C8C8C;
     text-wrap: balance;
+}
+
+/* The footer's social links, repeated under the intro. */
+.about-socials {
+    gap: 16px;
+    margin-top: 0.6rem;
+    min-height: 32px;   /* holds the space until the links are filled in */
 }
 
 .about-copy .about-paragraph strong {
