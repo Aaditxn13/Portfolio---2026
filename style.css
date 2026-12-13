@@ -6093,18 +6093,81 @@ body.night-mode::before {
     cursor: pointer;
     --cs-link-accent: #14b8a6;
     --cs-avatar-squircle-radius: 34%;
+    /* Photo size, in multiples of the text size. */
+    --cs-avatar: 1.72;
 }
 
 .cs-inline-link.has-inline-avatar::before {
     content: "";
-    width: 1.72em;
-    height: 1.72em;
-    flex: 0 0 1.72em;
+    width: calc(var(--cs-avatar) * 1em);
+    height: calc(var(--cs-avatar) * 1em);
+    flex: 0 0 calc(var(--cs-avatar) * 1em);
     border-radius: var(--cs-avatar-squircle-radius);
     background-image: var(--cs-inline-link-avatar);
     background-position: center;
     background-repeat: no-repeat;
     background-size: cover;
+}
+
+/* A name shown larger, for a row of people on a line of its own
+   (data-pill-size="large", e.g. the team credits). */
+.cs-inline-link[data-pill-size="large"] {
+    gap: 0.5em;
+    margin: 0.6em 1.3em 0.6em 0;
+}
+
+.cs-inline-link[data-pill-size="large"] {
+    --cs-avatar: 2.4;
+}
+
+/* A coloured ring around the photo (data-pill-ring="#rrggbb"; the script
+   passes the colour on as --cs-avatar-ring). The photo makes room for it,
+   so the ring never hangs outside the text column. */
+.cs-inline-link.has-inline-avatar[data-pill-ring] {
+    --cs-avatar-ring-w: 3.5px;
+}
+
+.cs-inline-link.has-inline-avatar[data-pill-ring]::before {
+    margin: var(--cs-avatar-ring-w);
+    /* The ring is the person's colour at half strength. */
+    box-shadow: 0 0 0 var(--cs-avatar-ring-w) color-mix(in srgb, var(--cs-avatar-ring, currentColor) 50%, transparent);
+}
+
+/* A small emoji on the photo's bottom-right corner (data-pill-emoji="🌸"),
+   with a white outline so it stands clear of the photo. Its size follows
+   the photo: 1em here is a little under half the photo's width. */
+.cs-inline-link.has-inline-avatar[data-pill-emoji] {
+    position: relative;
+}
+
+.cs-inline-link.has-inline-avatar[data-pill-emoji]::after {
+    content: attr(data-pill-emoji);
+    position: absolute;
+    left: calc(1.42em + var(--cs-avatar-ring-w, 0px));
+    bottom: -0.3em;
+    font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
+    font-size: calc(var(--cs-avatar) * 0.46em);
+    font-weight: 400;
+    line-height: 1;
+    filter:
+        drop-shadow(0.07em 0 0 #fff) drop-shadow(-0.07em 0 0 #fff)
+        drop-shadow(0 0.07em 0 #fff) drop-shadow(0 -0.07em 0 #fff);
+    pointer-events: none;
+}
+
+/* Phones: three names with photos do not fit on one line, so they stack,
+   one person per line. */
+@media (max-width: 768px) {
+    .cs-inline-link[data-pill-size="large"] {
+        display: flex;
+        width: fit-content;
+        margin: 0.7em 0;
+    }
+
+    /* Each name already ends its own line here. */
+    .cs-inline-link[data-pill-size="large"] + br {
+        display: none;
+    }
 }
 
 /* Stable accent palette — hash of pill label / link text picks one */
@@ -13701,6 +13764,382 @@ html.hero-intro .corner-note {
     50% { transform: scale(0.88); opacity: 0.62; }
 }
 
+/* ===== Coded bento grid: Year in Review (PayZapp Wrapped) ====================
+   Five tiles, placed the same way as the Holi + Valentine grid above (same
+   3936 x 2860 frame, same --bx --by --bw --bh numbers per tile).
+
+   Moving tiles:
+     1  title      the star turns slowly and breathes
+     2  flipbook   the cover lifts and settles (the prototype's opening),
+                   a light sweeps across it, snow falls
+     3  page       the page is nudged, then flips up to the next one; the
+                   small script in case-study-editor.js runs the flip      */
+
+.cbento--yir .cbento__tile {
+    border-radius: 2.03cqw;          /* 80px in the picture (40px in Figma) */
+}
+
+/* ---- Tile 1: the title (Figma: Portfolio-26, node 2405:12204) ------------- */
+/* Figma frame is 1185 x 580, so 1cqw = 11.85px there. */
+.cbento .cbento-wrapped {
+    background: #aa8fe4;
+}
+
+/* The star's 812px box, 113.5px off the left edge, centred top to bottom. */
+.cbento .cbento-wrapped__breathe {
+    position: absolute;
+    left: -9.578cqw;
+    top: 50%;
+    width: 68.523cqw;
+    aspect-ratio: 1;
+    margin-top: -34.262cqw;
+    animation: cbento-wrapped-breathe 9s ease-in-out infinite alternate;
+    will-change: transform;
+}
+
+.cbento .cbento-wrapped__star {
+    position: absolute;
+    inset: 0;
+    animation: cbento-wrapped-turn 80s linear infinite;
+    will-change: transform;
+}
+
+.cbento .cbento-wrapped__star img {
+    position: absolute;
+    inset: 8.46%;
+    width: 83.08%;
+    height: 83.08%;
+    display: block;
+}
+
+.cbento .cbento-wrapped p {
+    position: absolute;
+    left: 8.776cqw;
+    top: 50%;
+    margin: 0;
+    transform: translateY(-50%);
+    font-family: 'Bricolage Grotesque', system-ui, sans-serif;
+    font-variation-settings: 'opsz' 96, 'wdth' 100;
+    font-weight: 800;
+    font-size: 8.776cqw;             /* 104px */
+    line-height: 1.2;
+    color: #7f65b9;
+    white-space: nowrap;
+}
+
+/* One full turn in 80 seconds, growing and shrinking a touch on the way. */
+@keyframes cbento-wrapped-turn {
+    to { transform: rotate(360deg); }
+}
+
+@keyframes cbento-wrapped-breathe {
+    from { transform: scale(1); }
+    to { transform: scale(1.08); }
+}
+
+/* ---- Tile 2: the flipbook cover (animated) -------------------------------- */
+/* Built like the prototype's opening screen. Inside ".cbento-book" 1em is one
+   pixel of the prototype (the cover is 288 x 320 there). */
+.cbento .cbento-flipbook {
+    background: #183862;
+}
+
+.cbento .cbento-book {
+    position: absolute;
+    left: 50%;
+    top: 13cqw;
+    width: 288em;
+    height: 320em;
+    margin-left: -144em;
+    font-size: 0.2cqw;
+    perspective: 1500em;
+    perspective-origin: 50% 110%;
+}
+
+.cbento .cbento-book__pad {
+    position: absolute;
+    inset: 0;
+    transform: translateX(-5.6em) rotate(-2deg);
+    transform-origin: 50% 0;
+    transform-style: preserve-3d;
+}
+
+/* The pages under the cover. */
+.cbento .cbento-book__pages {
+    position: absolute;
+    left: 2.5%;
+    top: 296em;
+    width: 95%;
+    height: 40em;
+    border-radius: 0 0 24em 24em;
+    background: #e2e8f0;
+    box-shadow: 0 10em 20em rgba(0, 0, 0, 0.15);
+}
+
+.cbento .cbento-book__cover {
+    position: absolute;
+    inset: 0;
+    border-radius: 8em 8em 24em 24em;
+    background: linear-gradient(180deg, #488ddb 21.86%, #8e83cd 36.27%, #eb9aab 51.01%, #ffcda4 72.87%);
+    box-shadow: inset 0 6em 12em rgba(255, 255, 255, 0.4), 0 8em 12em rgba(0, 0, 0, 0.2);
+    transform-origin: 50% 0;
+    animation: cbento-book-peep 2.4s infinite;
+    will-change: transform;
+}
+
+.cbento .cbento-book__mask {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    overflow: hidden;
+}
+
+.cbento .cbento-book__mask img {
+    position: absolute;
+    left: 0;
+    bottom: -16em;
+    width: 100%;
+    height: auto;
+    display: block;
+}
+
+/* The light that sweeps across the cover. */
+.cbento .cbento-book__mask::after {
+    content: '';
+    position: absolute;
+    left: -50%;
+    top: -50%;
+    width: 200%;
+    height: 200%;
+    background: linear-gradient(to bottom right,
+        rgba(255, 255, 255, 0) 40%,
+        rgba(255, 255, 255, 0.4) 50%,
+        rgba(255, 255, 255, 0) 60%);
+    transform: translate(-100%, -100%) rotate(30deg);
+    animation: cbento-book-shimmer 3s linear infinite;
+}
+
+.cbento .cbento-book__line {
+    position: absolute;
+    left: 0;
+    top: 40em;
+    width: 100%;
+    height: 4em;
+    background: rgba(0, 0, 0, 0.1);
+}
+
+.cbento .cbento-book__rings {
+    position: absolute;
+    left: 50%;
+    top: -12em;
+    width: 262em;
+    margin-left: -131em;
+    display: block;
+}
+
+.cbento .cbento-book__logo {
+    position: absolute;
+    left: 50%;
+    top: 72em;
+    width: 144em;
+    margin-left: -72em;
+    display: block;
+}
+
+.cbento .cbento-book__for {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 2.5em;                   /* 40px, counted in this text's own size */
+    margin: 0;
+    text-align: center;
+    font-family: 'Inter', system-ui, sans-serif;
+    font-weight: 600;
+    font-size: 16em;
+    line-height: 1.25;
+    color: #111827;
+}
+
+.cbento .cbento-flipbook__line {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 90.5cqw;
+    margin: 0;
+    text-align: center;
+    font-family: 'Inter', system-ui, sans-serif;
+    font-weight: 600;
+    font-size: 6.45cqw;
+    line-height: 1.24;
+    letter-spacing: -0.01em;
+    color: #fff;
+}
+
+.cbento .cbento-flipbook__line em {
+    font-family: 'DM Serif Display', Georgia, serif;
+    font-style: italic;
+    font-weight: 400;
+    font-size: 1.17em;
+    line-height: 0;
+    letter-spacing: 0;
+    color: #ffbc85;
+}
+
+/* Snow: a few flakes, each with its own place, size and pace. */
+.cbento .cbento-snow {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+}
+
+.cbento .cbento-snow i {
+    position: absolute;
+    left: var(--sx);
+    top: -6cqw;
+    font-style: normal;
+    font-size: var(--ss, 2.6cqw);
+    line-height: 1;
+    color: #fff;
+    opacity: 0;
+    text-shadow: 0 0 0.9cqw rgba(255, 255, 255, 0.3);
+    animation: cbento-snow-fall var(--sd, 10s) linear var(--sw, 0s) infinite;
+}
+
+/* The prototype's "peep": the cover lifts from its lower edge and settles,
+   then rests for a second. */
+@keyframes cbento-book-peep {
+    0% { transform: rotateX(0deg); animation-timing-function: cubic-bezier(0.25, 0.46, 0.45, 0.94); }
+    25% { transform: rotateX(12deg); animation-timing-function: cubic-bezier(0.25, 0.46, 0.45, 0.94); }
+    58.3%, 100% { transform: rotateX(0deg); }
+}
+
+@keyframes cbento-book-shimmer {
+    from { transform: translate(-100%, -100%) rotate(30deg); }
+    to { transform: translate(100%, 100%) rotate(30deg); }
+}
+
+@keyframes cbento-snow-fall {
+    0% { transform: translate(0, 0) rotate(0deg); opacity: 0; }
+    5% { opacity: var(--so, 0.5); }
+    90% { opacity: var(--so, 0.5); }
+    100% { transform: translate(4cqw, 130cqw) rotate(360deg); opacity: 0; }
+}
+
+/* ---- Tile 3: one page of the recap, flipping to the next (animated) ------- */
+/* Inside ".cbento-pad" 1em is one pixel of the prototype (a page is 274 wide,
+   each half 257 tall). The small script swaps the pictures and runs the flip. */
+.cbento .cbento-page {
+    background: var(--page-bg, #3f2412);
+    transition: background-color 0.9s ease;
+}
+
+.cbento .cbento-pad {
+    position: absolute;
+    left: 50%;
+    top: calc(26.5% - 257em);
+    width: 274em;
+    height: 514em;
+    margin-left: -137em;
+    font-size: 0.3226cqw;
+    perspective: 1500em;
+}
+
+.cbento .cbento-pad__pages {
+    position: absolute;
+    left: 2.5%;
+    top: 490em;
+    width: 95%;
+    height: 40em;
+    border-radius: 0 0 24em 24em;
+    background: #e2e8f0;
+    box-shadow: 0 10em 20em rgba(0, 0, 0, 0.15);
+}
+
+.cbento .cbento-pad img {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+}
+
+.cbento .cbento-pad__top,
+.cbento .cbento-pad__under,
+.cbento .cbento-pad__leaf {
+    position: absolute;
+    left: 0;
+    width: 100%;
+    height: 257em;
+}
+
+.cbento .cbento-pad__top { top: 0; }
+
+.cbento .cbento-pad__under,
+.cbento .cbento-pad__leaf { top: 257em; }
+
+.cbento .cbento-pad__under {
+    border-radius: 0 0 24em 24em;
+    box-shadow: 0 10em 20em rgba(0, 0, 0, 0.1);
+}
+
+/* The half that turns: hinged on its top edge. */
+.cbento .cbento-pad__leaf {
+    transform-origin: 50% 0;
+    transform-style: preserve-3d;
+    will-change: transform;
+}
+
+.cbento .cbento-pad__front,
+.cbento .cbento-pad__back {
+    position: absolute;
+    inset: 0;
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+}
+
+.cbento .cbento-pad__back {
+    transform: rotateX(180deg);
+}
+
+/* Darkens the turning page a little, most at the middle of the turn. */
+.cbento .cbento-pad__shade {
+    position: absolute;
+    inset: 0;
+    border-radius: 0 0 24em 24em;
+    background: #000;
+    opacity: 0;
+}
+
+.cbento .cbento-page__hint {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 92.3%;
+    margin: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 1.3cqw;
+    font-family: 'Inter', system-ui, sans-serif;
+    font-weight: 500;
+    font-size: 3.3cqw;
+    line-height: 1.2;
+    color: rgba(255, 255, 255, 0.92);
+}
+
+.cbento .cbento-page__hint svg {
+    width: 2.8cqw;
+    height: 2.8cqw;
+    display: block;
+    animation: cbento-page-hint 1.6s ease-in-out infinite;
+}
+
+@keyframes cbento-page-hint {
+    0%, 100% { transform: translateY(0.35cqw); }
+    50% { transform: translateY(-0.45cqw); }
+}
+
 /* ---- When to move -------------------------------------------------------- */
 /* Off screen (class set by the small script) everything waits. */
 .cbento.is-paused *,
@@ -13710,7 +14149,122 @@ html.hero-intro .corner-note {
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .cbento * {
+    .cbento *,
+    .cbento *::before,
+    .cbento *::after {
         animation: none !important;
     }
+}
+
+/* ===== The live prototype in a phone =========================================
+   The phone is drawn in code (the same black iPhone as the case study clips).
+   "cqw" here = 1% of the phone's width; the phone is 428 x 914 in its own
+   pixels, the screen 402 x 888. The prototype itself is another website shown
+   inside the screen.                                                          */
+/* The grid and the phone sit in one block, one under the other. */
+.cs-wrapped {
+    display: grid;
+    gap: clamp(20px, 3.2vw, 48px);
+}
+
+.cs-phone-stage {
+    display: grid;
+    place-items: center;
+    padding: clamp(28px, 5vw, 64px) 16px;
+    border-radius: clamp(16px, 2.2vw, 32px);
+    background: radial-gradient(circle at 50% 50%, #f1eff3 0%, #f7f6f8 45%, #fdfdfd 100%);
+}
+
+/* Dark theme: a dark table for the phone instead of a bright panel. */
+body.night-mode .cs-phone-stage {
+    background: radial-gradient(circle at 50% 50%, #2a282d 0%, #1f1d22 45%, #17161a 100%);
+}
+
+body.night-mode .cs-phone__body {
+    box-shadow:
+        inset 0 0 0 0.35cqw #3a3a41,
+        inset 0 0 0 0.75cqw #000,
+        0 1.9cqw 3.8cqw rgba(0, 0, 0, 0.45),
+        0 5cqw 11cqw rgba(0, 0, 0, 0.5);
+}
+
+.cs-phone {
+    position: relative;
+    /* Never taller than the window, so the whole phone can be used at once. */
+    width: min(100%, 330px, calc((100vh - 150px) * 428 / 914));
+    width: min(100%, 330px, calc((100svh - 150px) * 428 / 914));
+    min-width: min(100%, 220px);
+    aspect-ratio: 428 / 914;
+    container-type: inline-size;
+}
+
+.cs-phone__body {
+    position: absolute;
+    inset: 0;
+    border-radius: 15.65cqw;
+    background: #0b0b0d;
+    box-shadow:
+        inset 0 0 0 0.35cqw #2b2b30,
+        inset 0 0 0 0.75cqw #000,
+        0 1.9cqw 3.8cqw rgba(0, 0, 0, 0.2),
+        0 5cqw 11cqw rgba(26, 20, 32, 0.26);
+}
+
+/* Side buttons. */
+.cs-phone__btn {
+    position: absolute;
+    width: 1.17cqw;
+    border-radius: 0.47cqw;
+    background: #19191c;
+}
+
+.cs-phone__btn--1 { left: -0.82cqw; top: 33.2cqw; height: 7.5cqw; }
+.cs-phone__btn--2 { left: -0.82cqw; top: 47.2cqw; height: 14cqw; }
+.cs-phone__btn--3 { left: -0.82cqw; top: 64.25cqw; height: 14cqw; }
+.cs-phone__btn--4 { right: -0.82cqw; top: 53.3cqw; height: 22cqw; }
+
+.cs-phone__screen {
+    position: absolute;
+    left: 3.037cqw;
+    top: 3.037cqw;
+    width: 93.925cqw;                /* 402px */
+    height: 207.477cqw;              /* 888px */
+    border-radius: 12.62cqw;
+    overflow: hidden;
+    background: #183862;             /* the prototype's opening colour */
+    isolation: isolate;
+}
+
+/* The prototype fills the whole screen: laid out at phone size (402 x 888),
+   then scaled to fit. There is no camera cut-out or clock drawn over it. The
+   prototype comes from another website, so this page cannot read its colour
+   to continue it behind a status bar; a bar would show as a mismatched strip. */
+.cs-phone__view {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 402px;
+    height: 888px;
+    transform-origin: 0 0;
+    transform: scale(var(--phone-k, 0.75));
+    background: #183862;
+}
+
+.cs-phone__view iframe {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border: 0;
+}
+
+.cs-phone__home {
+    position: absolute;
+    left: 50%;
+    bottom: 1.9cqw;
+    width: 32.5cqw;
+    height: 1.17cqw;
+    margin-left: -16.25cqw;
+    border-radius: 1cqw;
+    background: rgba(255, 255, 255, 0.85);
+    pointer-events: none;
 }

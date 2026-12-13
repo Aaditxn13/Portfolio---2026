@@ -35,10 +35,10 @@
     const PUBLISHED_KEY = `cs-editor-published:${CONTENT_VERSION}:${CASE_ID}`;
     const BUNDLED_CONTENT_PATHS = {
         'zapp-account': 'content/case-study-zapp-account.json?v=prod-refresh-1',
-        'growth-experiments': 'content/case-study-growth-experiments.json?v=prod-refresh-1',
+        'growth-experiments': 'content/case-study-growth-experiments.json?v=prod-refresh-2',
         'now-and-me': 'content/case-study-now-and-me.json?v=prod-refresh-1'
     };
-    const ASSET_MANIFEST_PATH = 'content/case-study-asset-manifest.json?v=prod-refresh-1';
+    const ASSET_MANIFEST_PATH = 'content/case-study-asset-manifest.json?v=prod-refresh-2';
     const SYNC_SERVER_URL = `http://localhost:${window.CASE_STUDY_SYNC_PORT || 4567}`;
     const SYNC_DEBOUNCE_MS = 2000;
     const ASSET_DB_NAME = 'cs-editor-assets';
@@ -345,7 +345,7 @@
     let linkEditorCloseBlock = 0;
 
     const INLINE_LINK_CLASS = 'cs-inline-link';
-    const INLINE_LINK_DATA_ATTRS = ['data-pill-label', 'data-pill-image', 'data-href'];
+    const INLINE_LINK_DATA_ATTRS = ['data-pill-label', 'data-pill-image', 'data-pill-accent', 'data-pill-size', 'data-pill-emoji', 'data-pill-ring', 'data-href'];
     const LINK_ACCENT_COUNT = 7;
 
     function linkAccentIndex(link) {
@@ -361,8 +361,26 @@
         return hash;
     }
 
+    // A name can carry its own colour (data-pill-accent="#rrggbb"); without
+    // one it gets a colour from the palette, picked from its label.
+    function linkColorAttr(link, attr) {
+        const value = (link.getAttribute(attr) || '').trim();
+        return /^#[0-9a-f]{6}$/i.test(value) ? value : '';
+    }
+
+    function linkAccentColor(link) {
+        return linkColorAttr(link, 'data-pill-accent');
+    }
+
     function applyLinkAccent(link) {
         link.dataset.linkAccent = String(linkAccentIndex(link));
+        const own = linkAccentColor(link);
+        if (own) link.style.setProperty('--cs-link-accent', own);
+        else link.style.removeProperty('--cs-link-accent');
+        // The ring around the photo (data-pill-ring="#rrggbb").
+        const ring = linkColorAttr(link, 'data-pill-ring');
+        if (ring) link.style.setProperty('--cs-avatar-ring', ring);
+        else link.style.removeProperty('--cs-avatar-ring');
     }
 
     function setInlineLinkAvatar(link, src) {
@@ -436,6 +454,9 @@
         }
         pill._label.textContent = label;
         pill.dataset.linkAccent = link.dataset.linkAccent || String(linkAccentIndex(link));
+        const ownAccent = linkAccentColor(link);
+        if (ownAccent) pill.style.setProperty('--cs-link-accent', ownAccent);
+        else pill.style.removeProperty('--cs-link-accent');
         pill.classList.add('is-visible');
         pill.setAttribute('aria-hidden', 'false');
         const rect = link.getBoundingClientRect();
@@ -2157,7 +2178,8 @@
        --------------------------------------------------------------------------- */
 
     const COMPONENT_BY_BLOCK_UID = {
-        ba4yj5j06: 'holi-valentine-bento'      // Growth experiments → Cross-sell
+        ba4yj5j06: 'holi-valentine-bento',     // Growth experiments → Cross-sell
+        bxw81ubmc: 'wrapped-bento'             // Growth experiments → Year in Review
     };
 
     // The Holi + Valentine grid: seven tiles placed by code (styles: ".cbento"
@@ -2233,8 +2255,235 @@
         return root;
     }
 
+
+    // The Year in Review grid (PayZapp Wrapped): five tiles placed by code
+    // (styles: ".cbento--yir" in style.css), with the live prototype in a
+    // phone under it. The star, the flipbook cover and the recap page move.
+    const WRAPPED_DIR = 'asset/case-studies/growth-experiments/wrapped/';
+    // The recap pages the third tile flips through: the picture number and
+    // the colour behind the page. It starts on the chai page.
+    const WRAPPED_PAGES = [
+        { id: 4, bg: '#3f2412' },   // cashback as chai
+        { id: 5, bg: '#36255b' },   // payment streak
+        { id: 0, bg: '#0f4252' },   // total cash moved
+        { id: 1, bg: '#3f3313' },   // favourite merchant
+        { id: 2, bg: '#0e3d4e' },   // financial bestie
+        { id: 3, bg: '#373a27' }    // biggest month
+    ];
+    const WRAPPED_HOLD_MS = 1500;        // rest on a page
+    const WRAPPED_NUDGE_UP_MS = 600;     // the page lifts 12 degrees...
+    const WRAPPED_NUDGE_DOWN_MS = 800;   // ...and settles
+    const WRAPPED_AFTER_NUDGE_MS = 450;
+    const WRAPPED_FLIP_MS = 800;         // the page turns over
+    const WRAPPED_EASE_OUT = 'cubic-bezier(0.25, 0.46, 0.45, 0.94)';
+    // The prototype is shown from the designer's own prototype library.
+    const WRAPPED_PROTOTYPE_URL = 'https://vibhoresinghal.com/flows/prototypes/payzapp-recap/index.html?embed=1&hosted=1';
+
+    function renderWrappedBento() {
+        const a = (file) => escapeHtml(withAssetBase(WRAPPED_DIR + file));
+        const flakes = [
+            ['6%', '2.2cqw', '11s', '-2s', '.45', '❄'], ['15%', '1.6cqw', '8s', '-6s', '.3', '•'],
+            ['24%', '2.8cqw', '13s', '-9s', '.35', '❅'], ['36%', '1.8cqw', '9s', '-1s', '.5', '∘'],
+            ['47%', '2.4cqw', '12s', '-7s', '.3', '❆'], ['58%', '1.6cqw', '7.5s', '-4s', '.45', '•'],
+            ['67%', '2.6cqw', '14s', '-11s', '.35', '❄'], ['76%', '1.9cqw', '9.5s', '-3s', '.5', '∘'],
+            ['85%', '2.3cqw', '10.5s', '-8s', '.4', '❅'], ['93%', '1.7cqw', '8.5s', '-5s', '.3', '•'],
+            ['31%', '2cqw', '12.5s', '-12s', '.4', '❆'], ['71%', '1.5cqw', '7s', '-.5s', '.35', '•']
+        ].map(([x, size, time, wait, opacity, glyph]) => (
+            `<i style="--sx:${x};--ss:${size};--sd:${time};--sw:${wait};--so:${opacity}">${glyph}</i>`
+        )).join('');
+
+        const bento = el('div', {
+            class: 'cbento cbento--yir',
+            attrs: {
+                role: 'img',
+                'aria-label': 'PayZapp Wrapped 2025: the flipbook cover, a recap page that flips, the Reward Master badge and a quiz question'
+            },
+            html: `
+                <div class="cbento__tile cbento-wrapped" style="--bx:0;--by:0;--bw:2370;--bh:1160">
+                    <div class="cbento-wrapped__breathe">
+                        <div class="cbento-wrapped__star"><img src="${a('wrapped-star.svg')}" alt="" decoding="async"></div>
+                    </div>
+                    <p>PayZapp<br>Wrapped 2025</p>
+                </div>
+
+                <div class="cbento__tile cbento-flipbook" style="--bx:2466;--by:0;--bw:1470;--bh:1712">
+                    <div class="cbento-snow" aria-hidden="true">${flakes}</div>
+                    <div class="cbento-book">
+                        <div class="cbento-book__pad">
+                            <span class="cbento-book__pages"></span>
+                            <div class="cbento-book__cover">
+                                <div class="cbento-book__mask"><img src="${a('cover-bg.webp')}" alt="" decoding="async"></div>
+                                <span class="cbento-book__line"></span>
+                                <img class="cbento-book__rings" src="${a('rings.svg')}" alt="" decoding="async">
+                                <img class="cbento-book__logo" src="${a('recap-logo.png')}" alt="" decoding="async">
+                                <p class="cbento-book__for">Prepared exclusively<br>for Aditya</p>
+                            </div>
+                        </div>
+                    </div>
+                    <p class="cbento-flipbook__line">Let’s <em>rewind</em> your year<br>with PayZapp!</p>
+                </div>
+
+                <div class="cbento__tile cbento-page" data-wrapped-flip style="--bx:0;--by:1256;--bw:1086;--bh:1604">
+                    <div class="cbento-pad">
+                        <span class="cbento-pad__pages"></span>
+                        <div class="cbento-pad__top"><img data-flip="top" src="${a('page-4-top.webp')}" alt=""></div>
+                        <div class="cbento-pad__under"><img data-flip="under" src="${a('page-5-bottom.webp')}" alt=""></div>
+                        <div class="cbento-pad__leaf" data-flip="leaf">
+                            <div class="cbento-pad__front"><img data-flip="front" src="${a('page-4-bottom.webp')}" alt=""><span class="cbento-pad__shade" data-flip="shade"></span></div>
+                            <div class="cbento-pad__back"><img data-flip="back" src="${a('page-5-top.webp')}" alt=""></div>
+                        </div>
+                    </div>
+                    <p class="cbento-page__hint"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 11 6-6 6 6"/><path d="m6 18 6-6 6 6"/></svg>Swipe up for next</p>
+                </div>
+
+                <div class="cbento__tile" style="--bx:1182;--by:1256;--bw:1188;--bh:1604">
+                    <img class="cbento__fill" src="${a('reward-master.webp')}" alt="" decoding="async">
+                </div>
+
+                <div class="cbento__tile" style="--bx:2466;--by:1808;--bw:1470;--bh:1052">
+                    <img class="cbento__fill" src="${a('month-question.webp')}" alt="" decoding="async">
+                </div>`
+        });
+
+        // The moving tiles wait while the grid is off screen.
+        if (typeof IntersectionObserver === 'function') {
+            bento.classList.add('is-paused');
+            new IntersectionObserver((entries) => {
+                entries.forEach((entry) => bento.classList.toggle('is-paused', !entry.isIntersecting));
+            }, { rootMargin: '120px 0px' }).observe(bento);
+        }
+        startWrappedFlip(bento.querySelector('[data-wrapped-flip]'), bento);
+
+        // The live prototype in a phone. It fills the whole screen: it comes
+        // from another website, so this page cannot read its colour to carry
+        // it on behind a status bar.
+        const phone = el('div', {
+            class: 'cs-phone',
+            html: `
+                <span class="cs-phone__btn cs-phone__btn--1"></span>
+                <span class="cs-phone__btn cs-phone__btn--2"></span>
+                <span class="cs-phone__btn cs-phone__btn--3"></span>
+                <span class="cs-phone__btn cs-phone__btn--4"></span>
+                <div class="cs-phone__body"></div>
+                <div class="cs-phone__screen">
+                    <div class="cs-phone__view">
+                        <iframe src="${escapeHtml(WRAPPED_PROTOTYPE_URL)}" title="PayZapp Recap 2025 prototype" loading="lazy" allow="autoplay"></iframe>
+                    </div>
+                    <span class="cs-phone__home"></span>
+                </div>`
+        });
+        // The prototype is laid out 402px wide and scaled to the screen.
+        const fitPhone = () => {
+            if (phone.clientWidth) phone.style.setProperty('--phone-k', String(phone.clientWidth * 0.93925 / 402));
+        };
+        if (typeof ResizeObserver === 'function') new ResizeObserver(fitPhone).observe(phone);
+        fitPhone();
+
+        return el('div', { class: 'cs-wrapped' }, bento, el('div', { class: 'cs-phone-stage' }, phone));
+    }
+
+    // Tile 3 of the Year in Review grid: nudge the page, flip it up, repeat.
+    function startWrappedFlip(tile, bento) {
+        if (!tile) return;
+        const part = (name) => tile.querySelector(`[data-flip="${name}"]`);
+        const leaf = part('leaf');
+        const shade = part('shade');
+        if (!leaf || typeof leaf.animate !== 'function') return;
+        if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+        const src = (page, half) => withAssetBase(`${WRAPPED_DIR}page-${page.id}-${half}.webp`);
+        // Fetch every page up front so a flip never shows an empty page.
+        WRAPPED_PAGES.forEach((page) => ['top', 'bottom'].forEach((half) => { new Image().src = src(page, half); }));
+
+        // Sets a picture and waits until the browser has it ready to draw.
+        const put = async (name, address) => {
+            const img = part(name);
+            img.src = address;
+            if (img.decode) await img.decode().catch(() => {});
+        };
+
+        // The page can be drawn again (a new copy replaces this one); once
+        // this copy has left the page, its loop ends.
+        let wasOnPage = false;
+        let gone = false;
+        const stillHere = () => {
+            if (tile.isConnected) wasOnPage = true;
+            else if (wasOnPage) gone = true;
+            return !gone;
+        };
+
+        // Lets the browser draw a few frames before the next step.
+        const frames = (count) => new Promise((resolve) => {
+            const step = () => (count-- > 0 ? requestAnimationFrame(step) : resolve());
+            step();
+        });
+
+        // Waits, but only counts time while the grid is on screen.
+        const wait = (ms) => new Promise((resolve) => {
+            let left = ms;
+            let last = performance.now();
+            const tick = (now) => {
+                if (!stillHere()) { resolve(); return; }
+                if (tile.isConnected && !bento.classList.contains('is-paused') && !document.hidden) left -= Math.min(now - last, 100);
+                last = now;
+                if (left <= 0) resolve(); else requestAnimationFrame(tick);
+            };
+            requestAnimationFrame(tick);
+        });
+
+        let index = 0;
+        const run = async () => {
+            while (stillHere()) {
+                await wait(WRAPPED_HOLD_MS);
+                if (gone) return;
+                await leaf.animate(
+                    [{ transform: 'rotateX(0deg)' }, { transform: 'rotateX(12deg)' }],
+                    { duration: WRAPPED_NUDGE_UP_MS, easing: WRAPPED_EASE_OUT, fill: 'forwards' }
+                ).finished;
+                await leaf.animate(
+                    [{ transform: 'rotateX(12deg)' }, { transform: 'rotateX(0deg)' }],
+                    { duration: WRAPPED_NUDGE_DOWN_MS, easing: WRAPPED_EASE_OUT, fill: 'forwards' }
+                ).finished;
+                await wait(WRAPPED_AFTER_NUDGE_MS);
+                if (gone) return;
+
+                const next = WRAPPED_PAGES[(index + 1) % WRAPPED_PAGES.length];
+                tile.style.setProperty('--page-bg', next.bg);
+                shade.animate(
+                    [{ opacity: 0 }, { opacity: 0.3, offset: 0.4 }, { opacity: 0 }],
+                    { duration: WRAPPED_FLIP_MS, easing: 'linear' }
+                );
+                await leaf.animate(
+                    [{ transform: 'rotateX(0deg)' }, { transform: 'rotateX(180deg)' }],
+                    { duration: WRAPPED_FLIP_MS, easing: WRAPPED_EASE_OUT, fill: 'forwards' }
+                ).finished;
+
+                // Landing. Pictures are only ever changed while they are out
+                // of sight, so nothing flickers:
+                //   1. the turned page still covers the top half and its own
+                //      front is facing away, so update those two;
+                //   2. lay the page flat again (it now shows the same thing
+                //      that was already visible);
+                //   3. the page under it and its back are hidden again, so
+                //      get them ready for the next turn.
+                // A few frames are left between the steps so each picture is
+                // really on screen before the one behind it changes.
+                index = (index + 1) % WRAPPED_PAGES.length;
+                const now = WRAPPED_PAGES[index];
+                const after = WRAPPED_PAGES[(index + 1) % WRAPPED_PAGES.length];
+                await Promise.all([put('top', src(now, 'top')), put('front', src(now, 'bottom'))]);
+                await frames(3);
+                leaf.getAnimations().forEach((animation) => animation.cancel());
+                await frames(8);
+                await Promise.all([put('under', src(after, 'bottom')), put('back', src(after, 'top'))]);
+            }
+        };
+        run().catch(() => {});
+    }
+
     const COMPONENTS = {
-        'holi-valentine-bento': renderHoliValentineBento
+        'holi-valentine-bento': renderHoliValentineBento,
+        'wrapped-bento': renderWrappedBento
     };
 
     function componentFor(block) {

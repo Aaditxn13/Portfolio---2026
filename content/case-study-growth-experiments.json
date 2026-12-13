@@ -489,7 +489,7 @@
         {
           "uid": "bmal0wfqh",
           "type": "text",
-          "body": "A special thanks to my team&nbsp;&nbsp;<a class=\"cs-inline-link\" data-pill-label=\"Checkout Prishita's Work\" data-pill-image=\"cs-asset:growth-experiments:1782831936123:bk0ekc2wy\" data-href=\"https://prishitajain.com/\" href=\"https://prishitajain.com/\" target=\"_blank\" rel=\"noopener noreferrer\">Prishita</a>, <span class=\"cs-inline-link\" data-pill-label=\"Checkout Vibhore's Work\">Vibhore</span>, Atharva, &amp; Utkarsh taking these initiative to greater length and making sure all these campaigns delivered at its best.&nbsp;"
+          "body": "A special thanks to my team<br><a class=\"cs-inline-link\" data-pill-size=\"large\" data-pill-label=\"Checkout Prishita's Work\" data-pill-ring=\"#f58fb4\" data-pill-emoji=\"🌸\" data-pill-accent=\"#f58fb4\" data-pill-image=\"cs-asset:growth-experiments:1782831936123:bk0ekc2wy\" data-href=\"https://prishitajain.com/\" href=\"https://prishitajain.com/\" target=\"_blank\" rel=\"noopener noreferrer\">Prishita</a> <a class=\"cs-inline-link\" data-pill-size=\"large\" data-pill-label=\"Checkout Vibhore's Work\" data-pill-ring=\"#72c5f9\" data-pill-emoji=\"🚀\" data-pill-accent=\"#72c5f9\" data-pill-image=\"cs-asset:growth-experiments:1797183000000:bvibhoreav\" data-href=\"https://vibhoresinghal.com/reelsfolio/\" href=\"https://vibhoresinghal.com/reelsfolio/\" target=\"_blank\" rel=\"noopener noreferrer\">Vibhore</a> <span class=\"cs-inline-link\" data-pill-size=\"large\" data-pill-label=\"Checkout Atharva's Work\" data-pill-ring=\"#5cc98a\" data-pill-emoji=\"🦖\" data-pill-image=\"cs-asset:growth-experiments:1797190000000:batharvaph\" data-pill-accent=\"#5cc98a\">Atharva</span><br>taking these initiative to greater length and making sure all these campaigns delivered at its best."
         },
         {
           "uid": "bpn13x7fr",
@@ -502,8 +502,8 @@
     }
   ],
   "__editor": {
-    "repoVersion": 1782883128988,
-    "syncedAt": "2026-07-01T05:18:48.988Z",
+    "repoVersion": 1797185161793,
+    "syncedAt": "2026-12-13T18:06:01.000Z",
     "dirty": false
   }
 }
