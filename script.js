@@ -4175,6 +4175,18 @@ scheduleDeferredHeroEffects();
         e.preventDefault();
         setTimeout(() => { location.href = url.href; }, 80);
     });
+
+    // "Work" in the navbar, clicked on another page: leave a note so the home
+    // page opens on the carousel already expanded (asset/work-carousel.js
+    // reads it). In the capture phase, so it runs whichever handler ends up
+    // doing the navigation.
+    document.addEventListener('click', (e) => {
+        if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+        const link = e.target.closest && e.target.closest('a.nav-item');
+        if (!link || link.target === '_blank' || !link.href) return;
+        if (new URL(link.href, location.href).hash !== '#work') return;
+        try { sessionStorage.setItem('work-nav-open', '1'); } catch (_) {}
+    }, true);
 })();
 
 /* ==========================================================================

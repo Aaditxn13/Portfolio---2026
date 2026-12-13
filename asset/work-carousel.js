@@ -761,8 +761,92 @@
         });
     }
 
+    // --- "Work" in the navbar ----------------------------------------------
+    // The navbar's Work link always lands on the carousel already opened: the
+    // row expanded with the first card big, not the plain row of small cards.
+    //   - On the home page the click glides there.
+    //   - From another page, script.js leaves a note (ARRIVE_KEY) on the click
+    //     and the home page opens there directly.
+    // On phones the cards are a plain list, so the link behaves as before and
+    // goes to the top of the section.
+    const ARRIVE_KEY = 'work-nav-open';
+    const ARRIVE_GUARD_MS = 2500;   // keep the page there while it finishes loading
+    let arriving = false;
+
+    // Scroll position where the first card sits big.
+    function openedY() {
+        return window.scrollY + section.getBoundingClientRect().top - pinTop + introPx + pausePx;
+    }
+
+    function glideOpen() {
+        clearTimeout(snapTimer);
+        snapFrom = -1;
+        releasedY = null;
+        if (lenis) {
+            // Held like a scroll stop, so the gates on the way are skipped and
+            // the next scroll gesture carries on from here.
+            hold(openedY(), INNER_HOLD_MS);
+        } else {
+            window.scrollTo({ top: openedY(), behavior: 'smooth' });
+        }
+    }
+
+    // Straight there, no animation: used when the page opens on the carousel.
+    function jumpOpen() {
+        if (listMode || !stepPx) return;
+        const y = openedY();
+        if (Math.abs(window.scrollY - y) < 1 && expand.target === 1) return;
+        gateY = null;
+        releasedY = null;
+        snapFrom = -1;
+        if (lenis) lenis.scrollTo(y, { immediate: true, force: true });
+        else window.scrollTo(0, y);
+        lastQ = null;               // show it opened at once, without growing
+        update();
+    }
+
+    document.addEventListener('click', (e) => {
+        if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+        const link = e.target.closest && e.target.closest('a.nav-item');
+        if (!link || !link.href || new URL(link.href, location.href).hash !== '#work') return;
+        try { sessionStorage.removeItem(ARRIVE_KEY); } catch (_) {}
+        if (listMode || !stepPx) return;
+        e.preventDefault();
+        arriving = false;
+        glideOpen();
+    }, true);
+
+    try {
+        if (sessionStorage.getItem(ARRIVE_KEY) === '1') {
+            sessionStorage.removeItem(ARRIVE_KEY);
+            arriving = location.hash === '#work' && !(listQuery && listQuery.matches);
+        }
+    } catch (_) {}
+    if (arriving) {
+        // Drop the #work from the address so nothing scrolls the page back to
+        // the top of the section while it loads.
+        try { history.replaceState(null, '', location.pathname + location.search); } catch (_) {}
+        const stop = () => { arriving = false; };
+        ['wheel', 'touchstart', 'keydown', 'pointerdown'].forEach((type) => {
+            window.addEventListener(type, stop, { once: true, passive: true });
+        });
+        // Layout above the carousel can still shift as the page loads; stay on
+        // the opened card until it has settled or the visitor does something.
+        window.addEventListener('scroll', () => { if (arriving) jumpOpen(); }, { passive: true });
+        window.addEventListener('hero-intro:done', () => { if (arriving) jumpOpen(); });
+        window.addEventListener('load', () => {
+            if (arriving) jumpOpen();
+            setTimeout(stop, ARRIVE_GUARD_MS);
+        });
+    }
+
+    function measureAndArrive() {
+        measure();
+        if (arriving) jumpOpen();
+    }
+
     window.addEventListener('resize', measure);
-    window.addEventListener('load', measure);
+    window.addEventListener('load', measureAndArrive);
     if (listQuery && listQuery.addEventListener) listQuery.addEventListener('change', measure);
-    measure();
+    measureAndArrive();
 })();
