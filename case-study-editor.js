@@ -2149,18 +2149,118 @@
         return fallback || 1;
     }
 
+    /* ---------------------------------------------------------------------------
+       COMPONENT BLOCKS — a media block can show a coded piece instead of a
+       picture. A block opts in with  "component": "<name>"  in its content, or
+       by its uid in the list below (so a locally saved draft of the page that
+       does not have the field yet still shows it).
+       --------------------------------------------------------------------------- */
+
+    const COMPONENT_BY_BLOCK_UID = {
+        ba4yj5j06: 'holi-valentine-bento'      // Growth experiments → Cross-sell
+    };
+
+    // The Holi + Valentine grid: seven tiles placed by code (styles: ".cbento"
+    // in style.css). The title star, the gift box and the envelope move.
+    function renderHoliValentineBento() {
+        const a = (file) => escapeHtml(withAssetBase(`asset/case-studies/growth-experiments/bento/${file}`));
+        const root = el('div', {
+            class: 'cbento',
+            attrs: {
+                role: 'img',
+                'aria-label': "Holi and Valentine's Day campaign screens: a gift box, two letters, an envelope and a card offer"
+            },
+            html: `
+                <div class="cbento__tile cbento-title" style="--bx:0;--by:0;--bw:1778;--bh:1160">
+                    <div class="cbento-title__drift">
+                        <div class="cbento-title__star">
+                            <svg viewBox="0 0 797.344 778.772" preserveAspectRatio="none" aria-hidden="true">
+                                <path fill="#d8eeff" d="M373.749 15.2376C384.153 -5.07918 413.19 -5.07921 423.594 15.2376L498.597 161.702C504.318 172.875 516.777 178.875 529.08 176.382L690.354 143.702C712.725 139.169 730.829 161.871 721.431 182.672L653.684 332.631C648.516 344.071 651.593 357.552 661.213 365.616L787.316 471.33C804.808 485.994 798.347 514.303 776.224 519.925L616.742 560.456C604.576 563.548 595.954 574.359 595.647 586.908L591.621 751.41C591.062 774.229 564.901 786.828 546.712 773.037L415.589 673.619C405.586 666.035 391.758 666.035 381.755 673.619L250.631 773.037C232.443 786.828 206.281 774.229 205.723 751.41L201.696 586.908C201.389 574.359 192.768 563.548 180.601 560.456L21.1195 519.925C-1.00297 514.303 -7.46426 485.994 10.028 471.33L136.131 365.616C145.75 357.552 148.827 344.071 143.659 332.631L75.9122 182.672C66.5147 161.871 84.6187 139.169 106.99 143.702L268.264 176.382C280.567 178.875 293.025 172.875 298.747 161.702L373.749 15.2376Z"/>
+                            </svg>
+                        </div>
+                    </div>
+                    <p>Interactive<br>environment<br>led experience</p>
+                </div>
+
+                <div class="cbento__tile cbento-holi" style="--bx:1874;--by:0;--bw:983;--bh:1160">
+                    <div class="cbento-holi__box">
+                        <span class="cbento-holi__shadow"></span>
+                        <img class="cbento-holi__body" src="${a('holi-box.webp')}" alt="" decoding="async">
+                        <img class="cbento-holi__powder" src="${a('holi-powder.webp')}" alt="" decoding="async">
+                        <div class="cbento-holi__lid">
+                            <img src="${a('holi-lid.webp')}" alt="" decoding="async">
+                            <svg viewBox="0 0 560 696" aria-hidden="true">
+                                <path fill="#4b1784" d="M229.6 637H324.2L313.6 689q-1.6 7-8.6 7H248.8q-7 0-8.6-7Z"/>
+                                <path fill="#57218a" d="M237.5 643H316.3L308 683H245.8Z"/>
+                                <path fill="#4a1a7c" d="M229.6 638V591a29 29 0 0 1 29-29h36.6a29 29 0 0 1 29 29V638Z"/>
+                                <path fill="#370b63" d="M229.6 638V596a29 29 0 0 1 29-29h36.6a29 29 0 0 1 29 29V638Z"/>
+                                <circle cx="277" cy="605" r="21" fill="#b45df2"/>
+                            </svg>
+                            <span>Aditya</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="cbento__tile" style="--bx:2953;--by:0;--bw:983;--bh:1160">
+                    <img class="cbento__fill" src="${a('valentine-letter.webp')}" alt="" decoding="async">
+                </div>
+
+                <div class="cbento__tile cbento-holi-letter cbento-holi-letter--top" style="--bx:0;--by:1256;--bw:1528;--bh:1604">
+                    <img src="${a('holi-rupay-letter.webp')}" alt="" decoding="async">
+                </div>
+
+                <div class="cbento__tile" style="--bx:1624;--by:1256;--bw:1235;--bh:1604">
+                    <img class="cbento__fill" src="${a('valentine-intro.webp')}" alt="" decoding="async">
+                </div>
+
+                <div class="cbento__tile cbento-env" style="--bx:2955;--by:1256;--bw:981;--bh:525">
+                    <span class="cbento-env__shadow"></span>
+                    <img class="cbento-env__img" src="${a('envelope.webp')}" alt="" decoding="async">
+                </div>
+
+                <div class="cbento__tile cbento-holi-letter cbento-holi-letter--card" style="--bx:2955;--by:1878;--bw:981;--bh:982">
+                    <img src="${a('holi-rupay-letter.webp')}" alt="" decoding="async">
+                </div>`
+        });
+
+        // The moving tiles wait while the grid is off screen.
+        if (typeof IntersectionObserver === 'function') {
+            root.classList.add('is-paused');
+            new IntersectionObserver((entries) => {
+                entries.forEach((entry) => root.classList.toggle('is-paused', !entry.isIntersecting));
+            }, { rootMargin: '120px 0px' }).observe(root);
+        }
+        return root;
+    }
+
+    const COMPONENTS = {
+        'holi-valentine-bento': renderHoliValentineBento
+    };
+
+    function componentFor(block) {
+        const name = block && (block.component || COMPONENT_BY_BLOCK_UID[block.uid]);
+        return (name && COMPONENTS[name]) || null;
+    }
+
+    function componentSlot(block, build) {
+        return el('div', { class: 'cs-component-slot', dataset: { blockUid: block.uid } }, build());
+    }
+
     function renderImageBlock(block) {
         const layout = block.layout || '1-col';
         const showCaptions = block.hideCaptions !== true;
         const wrap = el('figure', { class: 'cs-block cs-block--image', dataset: { blockUid: block.uid } });
 
+        const component = componentFor(block);
+        if (component) wrap.classList.add('cs-block--component');
+
         if (layout === 'fullbleed') {
             wrap.classList.add('cs-media-full', 'cs-editor-media', 'cs-editor-media--full');
-            wrap.appendChild(mediaSlot(block));
+            wrap.appendChild(component ? componentSlot(block, component) : mediaSlot(block));
             if (showCaptions) wrap.appendChild(captionEl(block.caption, block));
         } else if (layout === 'wide') {
             wrap.classList.add('cs-editor-media', 'cs-editor-media--full');
-            wrap.appendChild(mediaSlot(block));
+            wrap.appendChild(component ? componentSlot(block, component) : mediaSlot(block));
             if (showCaptions) wrap.appendChild(captionEl(block.caption, block));
         } else {
             const cols = columnsFromLayout(layout, 3);

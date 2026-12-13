@@ -11846,10 +11846,12 @@ html.hero-intro .edge-blur {
 }
 
 /* Card 4: same phone size, but anchored to the bottom so the cricket part of
-   the screen shows and the top runs off the card. */
+   the screen shows and the top runs off the card. It stops above the card's
+   title, so the title has clear space. (Keep the same number on card 4's
+   .work-proto, further down.) */
 #work-wall.is-carousel .card-4 .home-card-overlay-image {
     top: auto;
-    bottom: 5%;
+    bottom: 14%;
 }
 
 /* ===== Footer scene: grass, wind and the robot (asset/footer-scene) =========
@@ -12778,6 +12780,13 @@ html.hero-intro .corner-note {
     opacity: 1;
 }
 
+/* Card 4's still image stands near the bottom of the card (its top runs off
+   the card), so its clip does too. */
+#work-wall.is-carousel .card-4 .work-proto {
+    top: auto;
+    bottom: 14%;
+}
+
 .work-proto__screen {
     position: absolute;
     top: 0;
@@ -13095,6 +13104,60 @@ html.hero-intro .corner-note {
 .zapp-quick__card { left: 17.65px; top: 15.51px; }
 .zapp-quick__manage { left: 18.65px; top: 13.48px; }
 
+/* ----- Card 2: PayZapp Valentine's letter, "Tap to open" --------------------
+   A recorded clip of the envelope opening and the letter flying away, on a
+   360 x 650 screen. Its first frame is the card's still image, which also
+   sits behind it (set by the script): when the clip fades out at the end,
+   the "Tap to open" page fades back in. */
+.vday {
+    position: absolute;
+    inset: 0;
+    background: #cfe9fb center / 100% 100% no-repeat;
+}
+
+.vday-clip {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    pointer-events: none;
+}
+
+/* ----- Card 4: PayZapp IPL, "6 Runs Scored" ---------------------------------
+   A recorded clip of the cricket sheet rising over the payment success
+   screen, on a 360 x 800 screen. The card's still image sits behind it. */
+.ipl {
+    position: absolute;
+    inset: 0;
+    background: #ffffff center / 100% 100% no-repeat;
+}
+
+.ipl-clip {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    pointer-events: none;
+}
+
+/* the finger mark, on the envelope's seal */
+.vday-touch {
+    position: absolute;
+    left: 50%;
+    top: 51.2%;
+    width: 46px;
+    height: 46px;
+    margin: -23px 0 0 -23px;
+    border-radius: 50%;
+    background: rgba(22, 76, 150, 0.2);
+    box-shadow: 0 0 0 1.5px rgba(22, 76, 150, 0.28), 0 0 0 7px rgba(255, 255, 255, 0.28);
+    opacity: 0;
+}
+
 /* ===== Work cards on phones: a plain vertical list ==========================
    Up to 768px wide the project cards are not a carousel. They are stacked one
    under the other at one size: nothing is pinned, nothing grows, shrinks or
@@ -13303,5 +13366,351 @@ html.hero-intro .corner-note {
     .hero-v2__dappled-canvas {
         width: var(--dappled-w);
         margin-left: calc(142vw - var(--dappled-w));
+    }
+}
+
+/* ===== Growth case study on phones: pictures and videos in a grid ===========
+   These blocks have a height typed in for desktop (550px for the two phone
+   videos, 300px for the banner pictures). Together with the slot's fixed
+   shape that made every slot far wider than a phone screen (about 840px), so
+   the phone mockup in each video sat off the right edge. On phones a slot is
+   exactly as wide as the text column and its height follows from its shape.
+   The two videos get a tall slot so the whole phone mockup shows, large. */
+@media (max-width: 768px) {
+    html[data-case-study-id="growth-experiments"] .cs-media-grid.cs-block--media-height-custom {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    html[data-case-study-id="growth-experiments"] .cs-media-grid.cs-block--media-height-custom .cs-editor-media-slot {
+        width: 100%;
+        height: auto !important;
+        min-height: 0 !important;
+    }
+
+    html[data-case-study-id="growth-experiments"] .cs-media-grid.cs-block--media-height-custom .cs-editor-media-slot--video {
+        aspect-ratio: 3 / 5;
+    }
+}
+
+
+/* ===========================================================================
+   CASE STUDY COMPONENT BLOCKS
+   A media block can show a coded piece instead of a picture (see
+   COMPONENTS in case-study-editor.js). The wrapper below only holds it.
+   =========================================================================== */
+.cs-component-slot {
+    display: block;
+    width: 100%;
+}
+
+/* On phones the full-width picture block is wider than the screen; a coded
+   piece stays inside the text column and simply scales down. */
+@media (max-width: 768px) {
+    .cs-page .cs-block--image.cs-block--component {
+        width: 100%;
+        max-width: 100%;
+        margin-left: 0;
+        margin-right: 0;
+    }
+}
+
+/* ===== Coded bento grid (Holi + Valentine) ==================================
+   The same seven tiles as the Figma picture, placed by code.
+   Every position is a share of the grid's own width, so the whole thing
+   scales as one piece at any size: nothing reflows, nothing is cropped.
+
+   Each tile says where it sits with four numbers taken from the Figma frame
+   (3936 x 2860):  --bx  --by  --bw  --bh
+   Sizes inside a tile use "cqw" = 1% of that tile's width.                  */
+
+.cbento {
+    --frame-w: 3936;
+    --frame-h: 2860;
+    position: relative;
+    width: 100%;
+    aspect-ratio: 3936 / 2860;
+    container-type: inline-size;
+}
+
+.cbento .cbento__tile {
+    position: absolute;
+    left: calc(var(--bx) / var(--frame-w) * 100%);
+    top: calc(var(--by) / var(--frame-h) * 100%);
+    width: calc(var(--bw) / var(--frame-w) * 100%);
+    height: calc(var(--bh) / var(--frame-h) * 100%);
+    border-radius: 1.63cqw;          /* 64px in the Figma frame */
+    overflow: hidden;
+    container-type: size;
+    isolation: isolate;
+}
+
+.cbento .cbento__tile > img.cbento__fill {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+.cbento img {
+    max-width: none;
+    -webkit-user-drag: none;
+    user-select: none;
+}
+
+/* ---- Tile 1: the title (the star drifts) ---------------------------------- */
+/* Numbers come straight from the Figma frame (889 x 580): the star sits in an
+   883px square, turned -15.33 degrees, mostly off the left edge. */
+.cbento .cbento-title {
+    background: #c6e6ff;
+}
+
+.cbento .cbento-title__drift {
+    position: absolute;
+    left: -28.422cqw;
+    top: -8.191cqw;
+    width: 99.346cqw;
+    aspect-ratio: 1;
+    animation: cbento-title-drift 20s ease-in-out infinite alternate;
+    will-change: transform;
+}
+
+.cbento .cbento-title__star {
+    position: absolute;
+    inset: 0;
+    transform: rotate(-15.33deg);
+    animation: cbento-title-turn 90s linear infinite;
+    will-change: transform;
+}
+
+.cbento .cbento-title__star svg {
+    position: absolute;
+    left: 4.86%;
+    top: 3.78%;
+    width: 90.28%;
+    height: 88.18%;
+    display: block;
+}
+
+.cbento .cbento-title p {
+    position: absolute;
+    left: 9.086cqw;
+    top: calc(50% + 0.146cqw);
+    margin: 0;
+    transform: translateY(-50%);
+    font-family: 'Bricolage Grotesque', system-ui, sans-serif;
+    font-variation-settings: 'opsz' 96, 'wdth' 100;
+    font-weight: 800;
+    font-size: 11.698cqw;
+    line-height: 1.2;
+    color: #80b7e3;
+    white-space: nowrap;
+}
+
+/* Starts exactly as drawn in Figma, then turns one full circle in 90 seconds
+   while sliding a little to the right and back. */
+@keyframes cbento-title-turn {
+    from { transform: rotate(-15.33deg); }
+    to { transform: rotate(344.67deg); }
+}
+
+@keyframes cbento-title-drift {
+    from { transform: translate(0, 0); }
+    to { transform: translate(5cqw, -3cqw); }
+}
+
+/* ---- Tile 2: the Holi gift box (animated) -------------------------------- */
+.cbento .cbento-holi {
+    /* A big pale circle in the top left corner, over the purple. */
+    background:
+        radial-gradient(circle at 20% -10%, rgba(255, 226, 200, 0.085) 0, rgba(255, 226, 200, 0.085) 62cqw, rgba(255, 226, 200, 0) 62.4cqw),
+        linear-gradient(182deg, #3a096e -18.82%, #20043f 98.17%);
+}
+
+.cbento .cbento-holi__box {
+    position: absolute;
+    left: 16%;
+    top: 15.2%;
+    width: 68%;
+    aspect-ratio: 560 / 696;
+    transform-origin: 50% 60%;
+    animation: cbento-holi-box 7.2s linear infinite;
+}
+
+/* The long shadow the box throws towards the bottom right. */
+.cbento .cbento-holi__shadow {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 295%;
+    height: 295%;
+    background: linear-gradient(135deg, rgba(0, 0, 0, 0.34) 0%, rgba(0, 0, 0, 0) 78%);
+    clip-path: polygon(32% 0%, 1.5% 33%, 80% 100%, 100% 64%);
+}
+
+.cbento .cbento-holi__body,
+.cbento .cbento-holi__lid,
+.cbento .cbento-holi__lid img,
+.cbento .cbento-holi__lid svg {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+}
+
+.cbento .cbento-holi__lid {
+    animation: cbento-holi-lid 7.2s linear infinite;
+}
+
+.cbento .cbento-holi__lid svg {
+    overflow: visible;
+}
+
+.cbento .cbento-holi__lid span {
+    position: absolute;
+    left: 50%;
+    top: 67%;
+    transform: translate(-50%, -50%);
+    font-family: 'Inter', system-ui, sans-serif;
+    font-weight: 700;
+    font-size: 5.8cqw;
+    line-height: 1;
+    color: #e9a0f6;
+    text-shadow: 0 0.45cqw 0 rgba(73, 24, 116, 0.55), 0 0.9cqw 2.7cqw rgba(0, 0, 0, 0.28);
+    white-space: nowrap;
+}
+
+.cbento .cbento-holi__powder {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 125%;
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0);
+    mix-blend-mode: hard-light;
+    animation: cbento-holi-powder 7.2s linear infinite;
+}
+
+/* One 7.2s loop, the same beats as the prototype's opening:
+   rest, two quick shakes, the lid flies off to the top left, colour bursts
+   out, then the closed box fades back in and rests again. */
+@keyframes cbento-holi-box {
+    0%, 22.2% { transform: none; }
+    23.2% { transform: translateX(2.7%) rotate(1.3deg); }
+    24.2% { transform: translateX(-2.3%) rotate(-1.1deg); }
+    25% { transform: translateX(1.7%) rotate(0.8deg); }
+    25.8% { transform: translateX(-1%) rotate(-0.5deg); }
+    26.9%, 31.1% { transform: none; }
+    32.1% { transform: translateX(2.7%) rotate(1.3deg); }
+    33.1% { transform: translateX(-2.3%) rotate(-1.1deg); }
+    33.9% { transform: translateX(1.7%) rotate(0.8deg); }
+    34.7% { transform: translateX(-1%) rotate(-0.5deg); }
+    35.8%, 100% { transform: none; }
+}
+
+@keyframes cbento-holi-lid {
+    0%, 36.1% { transform: none; opacity: 1; animation-timing-function: cubic-bezier(0.55, 0.06, 0.68, 0.19); }
+    48.6% { transform: translate(-175%, -62%) rotate(-32deg); opacity: 1; animation-timing-function: step-end; }
+    /* Out of sight, it jumps back to its place, then the closed box fades in. */
+    48.7%, 59% { transform: none; opacity: 0; animation-timing-function: ease-in-out; }
+    69%, 100% { transform: none; opacity: 1; }
+}
+
+@keyframes cbento-holi-powder {
+    0%, 38.9% { opacity: 0; transform: translate(-50%, -50%) scale(0); animation-timing-function: cubic-bezier(0.22, 0.61, 0.36, 1); }
+    43.5% { opacity: 0.92; }
+    50% { opacity: 0.9; }
+    58.3% { opacity: 0; transform: translate(-50%, -82%) scale(2.6); animation-timing-function: step-end; }
+    58.4%, 100% { opacity: 0; transform: translate(-50%, -50%) scale(0); }
+}
+
+/* ---- Tiles 4 and 7: two views of one screenshot of the Holi letter -------- */
+/* The picture is the whole phone screen from the prototype (360 x 795).
+   Each tile zooms into its own part of it and tilts it a touch. */
+.cbento .cbento-holi-letter {
+    background: #2a0652;
+}
+
+.cbento .cbento-holi-letter img {
+    position: absolute;
+    display: block;
+    max-width: none;
+    height: auto;
+}
+
+/* Top of the letter: the title and the message. */
+.cbento .cbento-holi-letter--top img {
+    width: 112cqw;
+    left: -3.5cqw;
+    top: -30.5cqw;
+    transform-origin: 53.5cqw 83cqw;
+    transform: rotate(2.4deg);
+}
+
+/* Bottom of the letter: the card, the button, the gujiya and the gulal. */
+.cbento .cbento-holi-letter--card img {
+    width: 110cqw;
+    left: -4.9cqw;
+    top: -114.3cqw;
+    transform-origin: 54.9cqw 164.3cqw;
+    transform: rotate(1.6deg);
+}
+
+/* ---- Tile 6: the envelope (animated) ------------------------------------- */
+.cbento .cbento-env {
+    background:
+        radial-gradient(70% 60% at 0% 100%, rgba(255, 244, 250, 0.95) 0%, rgba(255, 244, 250, 0) 100%),
+        radial-gradient(120% 115% at 50% -8%, #86baf5 0%, #a7d3fa 38%, #c9e5fd 68%, #e6f2fd 100%);
+}
+
+/* The soft shadow on the "table": tightens as the envelope lifts. */
+.cbento .cbento-env__shadow {
+    position: absolute;
+    left: 24%;
+    width: 52%;
+    top: 66%;
+    height: 22%;
+    border-radius: 50%;
+    background: radial-gradient(closest-side, rgba(70, 118, 200, 0.5), rgba(70, 118, 200, 0));
+    filter: blur(1.6cqw);
+    animation: cbento-env-shadow 4.6s ease-in-out infinite;
+}
+
+.cbento .cbento-env__img {
+    position: absolute;
+    left: 22.2%;
+    top: 13%;
+    width: 55%;
+    display: block;
+    filter: drop-shadow(0 0.5cqw 1cqw rgba(84, 128, 204, 0.35));
+    animation: cbento-env-float 4.6s ease-in-out infinite;
+    will-change: transform;
+}
+
+/* Breathe in (up, a touch bigger), breathe out (down). */
+@keyframes cbento-env-float {
+    0%, 100% { transform: translateY(2.2%) rotate(0.25deg) scale(1); }
+    50% { transform: translateY(-4.4%) rotate(-0.5deg) scale(1.022); }
+}
+
+@keyframes cbento-env-shadow {
+    0%, 100% { transform: scale(1); opacity: 1; }
+    50% { transform: scale(0.88); opacity: 0.62; }
+}
+
+/* ---- When to move -------------------------------------------------------- */
+/* Off screen (class set by the small script) everything waits. */
+.cbento.is-paused *,
+.cbento.is-paused *::before,
+.cbento.is-paused *::after {
+    animation-play-state: paused !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .cbento * {
+        animation: none !important;
     }
 }

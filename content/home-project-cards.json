@@ -1,6 +1,6 @@
 {
   "__editor": {
-    "repoVersion": 1784800000001,
+    "repoVersion": 1797156000001,
     "syncedAt": "2026-07-23T00:00:00.000Z",
     "dirty": false
   },
@@ -14,8 +14,8 @@
       "rotate": 0
     },
     "card-2": {
-      "src": "asset/home-project-cards/card-2.png",
-      "backgroundSrc": "asset/home-project-cards/card-2.png",
+      "src": "asset/home-project-cards/card-2-valentine.webp",
+      "backgroundSrc": "asset/home-project-cards/card-2-valentine.webp",
       "x": -0.2890625,
       "y": 76.2734375,
       "scale": 1,
@@ -30,8 +30,8 @@
       "rotate": 0
     },
     "card-4": {
-      "src": "asset/home-project-cards/card-4.png",
-      "backgroundSrc": "asset/home-project-cards/card-4.png",
+      "src": "asset/home-project-cards/card-4-ipl.webp?v=2",
+      "backgroundSrc": "asset/home-project-cards/card-4-ipl.webp?v=2",
       "x": -0.24609375,
       "y": -160.67578125,
       "scale": 2.13,

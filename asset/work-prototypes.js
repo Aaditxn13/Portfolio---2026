@@ -12,12 +12,16 @@
  *   size    the screen's design size in px; it is scaled to fit the image
  *   fonts   fonts to wait for before showing it (so nothing pops in)
  *   html    the screen's markup
- *   setup   (root, helpers) -> called once after the markup is in the page
+ *   load    (root) -> optional promise for anything else that must be loaded
+ *                     before the screen is shown (card 2 waits for its clip)
+ *   setup   (root, { still }) -> called once after the markup is in the page;
+ *                              `still` is the address of the card's image
  *   reset   (root)          -> put the screen back to its first frame
  *   play    (root, helpers) -> one run of the animation (async); it is called
  *                              again and again while the card stays in focus
  * helpers.wait(ms) pauses the run, and ends it at once if the card has left.
- * Styles: ".work-proto" and ".zapp-*" in style.css.
+ * Styles: ".work-proto", ".zapp-*" (card 1), ".vday-*" (card 2) and ".ipl-*"
+ * (card 4) in style.css.
  * ------------------------------------------------------------------------- */
 (function () {
     const wall = document.getElementById('work-wall');
@@ -312,7 +316,164 @@
         },
     };
 
-    const PROTOTYPES = { 'card-1': zapp };
+    /* ======================================================================
+       Card 2 — PayZapp Valentine's letter: "Tap to open"
+       A finger taps the envelope, the seal pops off, and the letter flies up
+       out of the envelope and away. Then the "Tap to open" page fades back in
+       and it starts again, so it loops from the same frame every time.
+
+       Unlike card 1 this one is not rebuilt in code: the opening is a short
+       recorded clip (no sound) whose first frame is the card's still image
+       and whose last frame is the empty sky. Only the finger mark is drawn
+       here.
+       ====================================================================== */
+    const VDAY_CLIP = 'asset/work-prototypes/valentine/open.mp4?v=2';
+    const VDAY_FIRST_WAIT_MS = 800;  // on the envelope before the first tap
+    const VDAY_NEXT_WAIT_MS = 900;   // on the envelope before every later tap
+    const VDAY_SKY_MS = 150;         // on the empty sky after the letter has gone
+    const VDAY_BACK_MS = 700;        // the "Tap to open" page fading back in
+
+    const valentine = {
+        size: { width: 360, height: 650 },
+        html: `
+            <div class="vday">
+                <video class="vday-clip" data-vday-clip src="${VDAY_CLIP}" muted playsinline preload="auto"
+                    disablepictureinpicture disableremoteplayback tabindex="-1"></video>
+                <span class="vday-touch" data-vday-touch></span>
+            </div>`,
+
+        // Ready once the clip can show its first frame. (Phones often do not
+        // load a clip before it is played, so do not wait for ever; until the
+        // clip paints, the still image set in setup() shows in its place.)
+        load(root) {
+            const clip = root.querySelector('[data-vday-clip]');
+            clip.muted = true;
+            return new Promise((resolve, reject) => {
+                if (clip.readyState >= 2) { resolve(); return; }
+                clip.addEventListener('loadeddata', resolve, { once: true });
+                clip.addEventListener('error', () => reject(new Error('valentine clip failed to load')), { once: true });
+                setTimeout(resolve, 2500);
+                clip.load();
+            });
+        },
+
+        setup(root, { still }) {
+            // The still image sits behind the clip, so fading the clip out
+            // lands exactly on the envelope.
+            if (still) root.querySelector('.vday').style.backgroundImage = `url("${still}")`;
+            root.__vday = { clip: root.querySelector('[data-vday-clip]'), taps: 0 };
+        },
+
+        reset(root) {
+            const state = root.__vday;
+            if (!state) return;
+            state.taps = 0;
+            state.clip.pause();
+            if (state.clip.currentTime !== 0) state.clip.currentTime = 0;
+        },
+
+        async play(root, { wait, track }) {
+            const { clip } = root.__vday;
+            const touch = root.querySelector('[data-vday-touch]');
+            await wait(root.__vday.taps === 0 ? VDAY_FIRST_WAIT_MS : VDAY_NEXT_WAIT_MS);
+            root.__vday.taps += 1;
+
+            // 1. A finger comes down on the seal. (The envelope's own dip is
+            //    the first frames of the clip.)
+            track(touch.animate(
+                [{ opacity: 0, scale: 1.5 }, { opacity: 1, scale: 1, offset: 0.4 }, { opacity: 1, scale: 0.9, offset: 0.62 }, { opacity: 0, scale: 1.7 }],
+                { duration: 620, easing: 'ease-out' }
+            ));
+            await wait(190);
+
+            // 2. The envelope opens and the letter flies away.
+            try {
+                await clip.play();
+            } catch (_) {
+                // The browser would not play it (for example a phone in
+                // low-power mode): stay on the envelope and try again later.
+                await wait(4000);
+                return;
+            }
+            while (!clip.ended) await wait(80);
+            await wait(VDAY_SKY_MS);
+
+            // 3. Back to the start: the clip fades away over the still image
+            //    behind it, so the envelope and "Tap to open" fade back in on
+            //    the same sky. The clip then rewinds out of sight.
+            track(clip.animate([{ opacity: 1 }, { opacity: 0 }], { duration: VDAY_BACK_MS, easing: 'ease-in-out', fill: 'forwards' }));
+            await wait(VDAY_BACK_MS + 30);
+            clip.pause();
+            clip.currentTime = 0;
+            for (let i = 0; i < 25 && clip.seeking; i++) await wait(40);
+        },
+    };
+
+    /* ======================================================================
+       Card 4 — PayZapp IPL: "6 Runs Scored" after a payment
+       On the payment success screen the cricket sheet rises from the bottom,
+       the fan lifts the "CHHAKKA" board and cheers, and the sheet leaves
+       again. It keeps doing that for as long as the visitor stays on the card.
+
+       Like card 2 this is a recorded clip of the prototype (no sound). It
+       starts and ends on the same frame, the success screen without the
+       sheet, so it runs round and round with no jump. The card's still
+       image is the same screen with the sheet up.
+       ====================================================================== */
+    const IPL_CLIP = 'asset/work-prototypes/ipl/runs.mp4?v=2';
+
+    const ipl = {
+        size: { width: 360, height: 800 },
+        html: `
+            <div class="ipl">
+                <video class="ipl-clip" data-ipl-clip src="${IPL_CLIP}" muted playsinline preload="auto"
+                    disablepictureinpicture disableremoteplayback tabindex="-1"></video>
+            </div>`,
+
+        // Ready once the clip can show its first frame (see card 2).
+        load(root) {
+            const clip = root.querySelector('[data-ipl-clip]');
+            clip.muted = true;
+            return new Promise((resolve, reject) => {
+                if (clip.readyState >= 2) { resolve(); return; }
+                clip.addEventListener('loadeddata', resolve, { once: true });
+                clip.addEventListener('error', () => reject(new Error('ipl clip failed to load')), { once: true });
+                setTimeout(resolve, 2500);
+                clip.load();
+            });
+        },
+
+        setup(root, { still }) {
+            // The still image sits behind the clip until the clip has painted.
+            if (still) root.querySelector('.ipl').style.backgroundImage = `url("${still}")`;
+            root.__ipl = { clip: root.querySelector('[data-ipl-clip]') };
+        },
+
+        reset(root) {
+            const state = root.__ipl;
+            if (!state) return;
+            state.clip.pause();
+            if (state.clip.currentTime !== 0) state.clip.currentTime = 0;
+        },
+
+        // One run = the clip once through, then back to its first frame.
+        async play(root, { wait }) {
+            const { clip } = root.__ipl;
+            try {
+                await clip.play();
+            } catch (_) {
+                // The browser would not play it (for example a phone in
+                // low-power mode): stay as it is and try again later.
+                await wait(4000);
+                return;
+            }
+            while (!clip.ended) await wait(80);
+            clip.currentTime = 0;
+            for (let i = 0; i < 25 && clip.seeking; i++) await wait(40);
+        },
+    };
+
+    const PROTOTYPES = { 'card-1': zapp, 'card-2': valentine, 'card-4': ipl };
 
     /* ======================================================================
        The player: shared by every prototype
@@ -364,10 +525,23 @@
         const fonts = (def.fonts || []).map((font) => (
             document.fonts && document.fonts.load ? document.fonts.load(font).catch(() => {}) : Promise.resolve()
         ));
-        player.ready = Promise.all(images.concat(fonts)).then(() => {
-            if (def.setup) def.setup(screen);
+        const extra = def.load ? [def.load(screen)] : [];
+        player.ready = Promise.all(images.concat(fonts, extra)).then(() => {
+            if (def.setup) def.setup(screen, { still: stillSrc || '' });
             if (def.reset) def.reset(screen);
         });
+        player.ready.catch(() => {});   // reported where it is awaited, in start()
+        return player;
+    }
+
+    function playerFor(card) {
+        const def = PROTOTYPES[keyOf(card)];
+        if (!def) return null;
+        let player = players.get(card);
+        if (!player) {
+            player = createPlayer(card, def);
+            players.set(card, player);
+        }
         return player;
     }
 
@@ -388,13 +562,9 @@
     }
 
     async function start(card) {
-        const def = PROTOTYPES[keyOf(card)];
-        if (!def) return;
-        let player = players.get(card);
-        if (!player) {
-            player = createPlayer(card, def);
-            players.set(card, player);
-        }
+        const player = playerFor(card);
+        if (!player) return;
+        const def = player.def;
         if (player.run) return;
 
         const run = { cancelled: false, anims: [], cancel() {} };
@@ -431,9 +601,19 @@
     const cards = Array.from(wall.querySelectorAll('.work-card')).filter((card) => keyOf(card));
     if (!cards.length) return;
 
+    // Once the visitor has settled on any card, get the other cards' screens
+    // loaded too, so theirs are ready by the time they are reached.
+    let warmed = false;
+    function warmUp() {
+        if (warmed) return;
+        warmed = true;
+        setTimeout(() => cards.forEach(playerFor), 1200);
+    }
+
     wall.addEventListener('work-card:dwell', (event) => {
         const card = event.detail && event.detail.card;
         if (card && keyOf(card)) start(card);
+        warmUp();
     });
 
     // The carousel drops `is-dwelling` the moment a card leaves the centre.
