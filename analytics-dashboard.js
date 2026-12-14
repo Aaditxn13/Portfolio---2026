@@ -161,11 +161,37 @@
             (metrics.downloadRate || 0) + "% of visitors";
     }
 
+    // A round number for the top of the chart, a multiple of 4 so the three
+    // lines below it are whole numbers too (4, 8, 20, 40, 100, 200 ...).
+    function niceTop(max) {
+        var steps = [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000, 10000];
+        for (var index = 0; index < steps.length; index += 1) {
+            if (steps[index] * 4 >= max) return steps[index] * 4;
+        }
+        return Math.ceil(max / 40000) * 40000;
+    }
+
+    function dayDate(day) {
+        return new Date(day.date + "T12:00:00");
+    }
+
+    function shortDate(date) {
+        return date.toLocaleDateString(undefined, { day: "numeric", month: "short" });
+    }
+
+    function plural(count, word) {
+        return formatNumber(count) + " " + word + (count === 1 ? "" : "s");
+    }
+
+    var lastTimeline = null;
+
     function renderTimeline(timeline) {
+        lastTimeline = timeline;
         var chart = document.getElementById("timeline-chart");
         clearLoading(chart);
+        var weekly = state.days > 90;
         var visible = timeline;
-        if (state.days > 90) {
+        if (weekly) {
             visible = [];
             for (var index = 0; index < timeline.length; index += 7) {
                 var week = timeline.slice(index, index + 7);
@@ -179,25 +205,139 @@
         var max = Math.max.apply(null, visible.map(function (day) {
             return Math.max(day.views, day.visitors);
         }).concat([1]));
+        var top = niceTop(max);
+
+        // Numbers up the left side: the top of the chart, the three lines, zero.
+        var axisY = document.createElement("div");
+        axisY.className = "timeline-y";
+        axisY.setAttribute("aria-hidden", "true");
+        [1, 0.75, 0.5, 0.25, 0].forEach(function (share) {
+            var mark = document.createElement("span");
+            mark.textContent = formatNumber(top * share);
+            mark.style.top = ((1 - share) * 100) + "%";
+            axisY.appendChild(mark);
+        });
+        axisY.style.width = formatNumber(top).length + "ch";
+
+        var plot = document.createElement("div");
+        plot.className = "timeline-plot";
+        var axisX = document.createElement("div");
+        axisX.className = "timeline-x";
+        axisX.setAttribute("aria-hidden", "true");
+        var tip = document.createElement("div");
+        tip.className = "timeline-tip";
+        tip.hidden = true;
+
+        chart.append(axisY, plot, axisX);
+
+        // Dates along the bottom: as many as fit without touching, counted
+        // back from the latest day so the newest bar always has its date.
+        var room = Math.max(2, Math.floor((plot.clientWidth || 600) / 54));
+        var every = Math.max(1, Math.ceil(visible.length / room));
+
+        function showTip(group, day) {
+            var date = dayDate(day);
+            var when = weekly
+                ? "Week of " + shortDate(date)
+                : date.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
+            tip.innerHTML = "";
+            var title = document.createElement("strong");
+            title.textContent = when;
+            var views = document.createElement("span");
+            views.innerHTML = '<i class="legend-dot legend-dot--views"></i>';
+            views.append(plural(day.views, "view"));
+            var visitors = document.createElement("span");
+            visitors.innerHTML = '<i class="legend-dot legend-dot--visitors"></i>';
+            visitors.append(plural(day.visitors, "visitor"));
+            tip.append(title, views, visitors);
+            tip.hidden = false;
+
+            var plotWidth = plot.clientWidth;
+            var plotHeight = plot.clientHeight;
+            var centre = group.offsetLeft + group.offsetWidth / 2;
+            var barTop = (Math.max(day.views, day.visitors) / top) * plotHeight;
+            var width = tip.offsetWidth;
+            var height = tip.offsetHeight;
+            var left = centre;
+            var bottom = barTop + 10;
+            if (bottom + height > plotHeight) {
+                // No room above a tall bar: sit beside it instead.
+                bottom = plotHeight - height;
+                var gap = group.offsetWidth / 2 + 10 + width / 2;
+                left = centre > plotWidth / 2 ? centre - gap : centre + gap;
+            }
+            left = Math.min(plotWidth - width / 2, Math.max(width / 2, left));
+            tip.style.left = left + "px";
+            tip.style.bottom = bottom + "px";
+            plot.querySelectorAll(".timeline-day.is-current").forEach(function (other) {
+                other.classList.remove("is-current");
+            });
+            group.classList.add("is-current");
+        }
+
+        function hideTip() {
+            tip.hidden = true;
+            plot.querySelectorAll(".timeline-day.is-current").forEach(function (other) {
+                other.classList.remove("is-current");
+            });
+        }
 
         visible.forEach(function (day, index) {
             var group = document.createElement("div");
             group.className = "timeline-day";
-            group.title = new Date(day.date + "T12:00:00").toLocaleDateString(undefined, {
-                month: "short",
-                day: "numeric"
-            }) + ": " + day.views + " views, " + day.visitors + " visitors";
+            group.setAttribute("role", "img");
+            group.setAttribute("aria-label",
+                (weekly ? "Week of " : "") + shortDate(dayDate(day)) + ": " +
+                plural(day.views, "view") + ", " + plural(day.visitors, "visitor"));
 
             ["views", "visitors"].forEach(function (key) {
                 var bar = document.createElement("span");
                 bar.className = "timeline-bar timeline-bar--" + key;
-                bar.style.height = Math.max(2, (day[key] / max) * 100) + "%";
+                if (day[key] > 0) {
+                    bar.style.height = ((day[key] / top) * 100) + "%";
+                } else {
+                    bar.classList.add("is-empty");
+                }
                 bar.style.animationDelay = Math.min(index * 12, 280) + "ms";
                 group.appendChild(bar);
             });
-            chart.appendChild(group);
+            group.addEventListener("pointerenter", function () { showTip(group, day); });
+            group.addEventListener("click", function (event) {
+                event.stopPropagation();
+                showTip(group, day);
+            });
+            plot.appendChild(group);
+
+            var slot = document.createElement("span");
+            if ((visible.length - 1 - index) % every === 0) {
+                var label = document.createElement("b");
+                label.textContent = shortDate(dayDate(day));
+                slot.appendChild(label);
+            }
+            axisX.appendChild(slot);
         });
+        plot.appendChild(tip);
+        plot.addEventListener("pointerleave", hideTip);
     }
+
+    // Tapping anywhere else puts the chart's label away (phones have no hover).
+    document.addEventListener("click", function () {
+        var tip = document.querySelector(".timeline-tip");
+        if (!tip || tip.hidden) return;
+        tip.hidden = true;
+        document.querySelectorAll(".timeline-day.is-current").forEach(function (day) {
+            day.classList.remove("is-current");
+        });
+    });
+
+    // The number of dates that fit depends on the chart's width.
+    var resizeTimer = 0;
+    window.addEventListener("resize", function () {
+        window.clearTimeout(resizeTimer);
+        resizeTimer = window.setTimeout(function () {
+            if (lastTimeline && !dashboard.hidden) renderTimeline(lastTimeline);
+        }, 180);
+    });
 
     function renderRanking(id, items) {
         var list = document.getElementById(id);

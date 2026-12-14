@@ -1015,3 +1015,141 @@ td {
         border-right: 0;
     }
 }
+
+/* ===== Visits chart: numbers up the side, dates along the bottom ============
+   The chart has three parts: the scale on the left (.timeline-y), the bars
+   (.timeline-plot) and the dates under them (.timeline-x). Pointing at a day
+   (or tapping it) shows its date and counts in a small label. */
+.timeline-chart {
+    min-height: 310px;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
+    gap: 0 12px;
+    padding: 26px 30px 16px 18px;
+    background: var(--surface);
+}
+
+.timeline-chart.is-loading {
+    display: block;
+}
+
+.timeline-y {
+    position: relative;
+    grid-area: 1 / 1;
+    min-width: 2ch;
+    color: var(--muted);
+    font-family: "DM Mono", monospace;
+    font-size: 10px;
+    line-height: 1;
+}
+
+.timeline-y span {
+    position: absolute;
+    right: 0;
+    transform: translateY(-50%);
+}
+
+.timeline-plot {
+    position: relative;
+    grid-area: 1 / 2;
+    display: flex;
+    align-items: stretch;
+    gap: clamp(1px, .45vw, 8px);
+    border-bottom: 1px solid var(--line-strong);
+    background:
+        linear-gradient(to bottom, var(--line) 1px, transparent 1px),
+        linear-gradient(to bottom, transparent calc(25% - .5px), var(--line) 25%, transparent calc(25% + .5px)),
+        linear-gradient(to bottom, transparent calc(50% - .5px), var(--line) 50%, transparent calc(50% + .5px)),
+        linear-gradient(to bottom, transparent calc(75% - .5px), var(--line) 75%, transparent calc(75% + .5px));
+}
+
+.timeline-day {
+    position: relative;
+    border-radius: 6px 6px 0 0;
+    cursor: default;
+}
+
+.timeline-day.is-current {
+    background: rgba(79, 119, 91, .09);
+}
+
+.timeline-bar.is-empty {
+    min-height: 0;
+    height: 0;
+}
+
+.timeline-x {
+    grid-area: 2 / 2;
+    display: flex;
+    gap: clamp(1px, .45vw, 8px);
+    height: 16px;
+    margin-top: 10px;
+    color: var(--muted);
+    font-family: "DM Mono", monospace;
+    font-size: 10px;
+    line-height: 16px;
+}
+
+.timeline-x span {
+    position: relative;
+    min-width: 3px;
+    flex: 1;
+}
+
+.timeline-x b {
+    position: absolute;
+    left: 50%;
+    font-weight: 400;
+    white-space: nowrap;
+    transform: translateX(-50%);
+}
+
+.timeline-tip {
+    position: absolute;
+    z-index: 1;
+    display: grid;
+    gap: 5px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: var(--ink);
+    color: #fff;
+    font-size: 12px;
+    line-height: 1.2;
+    white-space: nowrap;
+    pointer-events: none;
+    transform: translateX(-50%);
+    box-shadow: 0 10px 24px rgba(32, 35, 31, .18);
+}
+
+.timeline-tip strong {
+    font-weight: 600;
+}
+
+.timeline-tip span {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    color: rgba(255, 255, 255, .86);
+}
+
+@media (max-width: 720px) {
+    .timeline-chart {
+        min-height: 250px;
+        gap: 0 8px;
+        padding: 22px 22px 14px 12px;
+    }
+}
+
+/* Phones: keep the colour key (it used to be hidden), under the title. */
+@media (max-width: 480px) {
+    .activity-panel .section-heading {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 10px;
+    }
+
+    .activity-panel .chart-legend {
+        display: flex;
+    }
+}

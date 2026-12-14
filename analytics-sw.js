@@ -1,11 +1,11 @@
 "use strict";
 
-var CACHE_NAME = "portfolio-pulse-shell-v3";
+var CACHE_NAME = "portfolio-pulse-shell-v4";
 var APP_SHELL = [
     "/analytics",
     "/analytics.html",
-    "/analytics.css?v=analytics-pwa-3",
-    "/analytics-dashboard.js?v=analytics-pwa-3",
+    "/analytics.css?v=analytics-pwa-4",
+    "/analytics-dashboard.js?v=analytics-pwa-4",
     "/analytics.webmanifest",
     "/asset/pwa/icon-192.png",
     "/asset/pwa/icon-512.png",
