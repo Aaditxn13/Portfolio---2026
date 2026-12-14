@@ -16,7 +16,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="analytics.css?v=analytics-pwa-2">
+    <link rel="stylesheet" href="analytics.css?v=analytics-pwa-3">
 </head>
 <body>
     <div class="auth-screen" id="auth-screen">
@@ -39,6 +39,10 @@
                 </div>
                 <p class="form-message" id="login-message" role="alert"></p>
             </form>
+            <div class="setup-note" id="reach-note" hidden>
+                <p id="reach-message">This connection could not reach the dashboard.</p>
+                <button class="quiet-button" type="button" id="reach-retry-button">Try again</button>
+            </div>
             <div class="setup-note" id="setup-note" hidden>
                 <p>Set <code>ANALYTICS_PASSWORD</code> in Cloudflare under Workers &amp; Pages → adityaaa → Settings → Variables and secrets, then publish the site again.</p>
             </div>
@@ -74,8 +78,7 @@
         <main class="dashboard__main">
             <section class="dashboard-heading" aria-labelledby="dashboard-title">
                 <div>
-                    <p class="eyebrow">Your portfolio, in motion</p>
-                    <h1 id="dashboard-title">A clear view of every visit.</h1>
+                    <h1 id="dashboard-title">Your portfolio, <span id="range-label">last 30 days</span></h1>
                 </div>
                 <p class="updated-label" id="updated-label">Loading the latest activity…</p>
             </section>
@@ -199,6 +202,22 @@
             </section>
         </main>
     </div>
-    <script src="analytics-dashboard.js?v=analytics-pwa-2" defer></script>
+    <script src="analytics-dashboard.js?v=analytics-pwa-3" defer></script>
+    <script>
+        // If the dashboard's own script never starts (for example a blocker
+        // stopped the file), say so instead of waiting forever.
+        window.setTimeout(function () {
+            if (window.__pulseStarted) return;
+            var text = document.getElementById("auth-description");
+            var note = document.getElementById("reach-note");
+            if (text) text.textContent = "The dashboard did not finish loading.";
+            if (note) {
+                document.getElementById("reach-message").textContent =
+                    "A part of this page was stopped before it could load. This is usually an ad or tracker blocker, or this network. Turn the blocker off for this site and reload, or open the page on your phone's mobile data.";
+                document.getElementById("reach-retry-button").onclick = function () { window.location.reload(); };
+                note.hidden = false;
+            }
+        }, 10000);
+    </script>
 </body>
 </html>

@@ -1,16 +1,22 @@
 (function analyticsDashboard() {
     "use strict";
 
+    window.__pulseStarted = true;
+
     var state = {
         days: 30,
         loading: false
     };
+
+    // How long to wait for the server before giving up and saying so.
+    var REQUEST_TIMEOUT_MS = 12000;
 
     var authScreen = document.getElementById("auth-screen");
     var authDescription = document.getElementById("auth-description");
     var loginForm = document.getElementById("login-form");
     var loginMessage = document.getElementById("login-message");
     var setupNote = document.getElementById("setup-note");
+    var reachNote = document.getElementById("reach-note");
     var dashboard = document.getElementById("dashboard");
     var errorBanner = document.getElementById("error-banner");
     var errorMessage = document.getElementById("error-message");
@@ -73,10 +79,24 @@
         });
     }
 
+    // The first check could not reach the server at all: say so on the
+    // sign-in screen, with a way to try again, instead of waiting forever.
+    function showUnreachable() {
+        dashboard.hidden = true;
+        authScreen.hidden = false;
+        loginForm.hidden = true;
+        setupNote.hidden = true;
+        reachNote.hidden = false;
+        authDescription.textContent = "Could not reach your dashboard.";
+        document.getElementById("reach-message").textContent =
+            "This connection did not get an answer from the site. It is usually this network or an ad or tracker blocker. Try again, turn the blocker off for this site, or open the page on your phone's mobile data.";
+    }
+
     function showLogin(message) {
         dashboard.hidden = true;
         authScreen.hidden = false;
         setupNote.hidden = true;
+        reachNote.hidden = true;
         loginForm.hidden = false;
         authDescription.textContent = message || "Enter your dashboard password to continue.";
         window.setTimeout(function () {
@@ -88,6 +108,7 @@
         dashboard.hidden = true;
         authScreen.hidden = false;
         loginForm.hidden = true;
+        reachNote.hidden = true;
         setupNote.hidden = false;
         authDescription.textContent = "One small setup step is needed before this dashboard can receive private data.";
     }
@@ -308,10 +329,16 @@
     async function loadData() {
         if (state.loading) return;
         setLoading(true);
+        var firstCheck = dashboard.hidden;
+        var controller = typeof AbortController === "function" ? new AbortController() : null;
+        var timer = window.setTimeout(function () {
+            if (controller) controller.abort();
+        }, REQUEST_TIMEOUT_MS);
         try {
             var response = await fetch("/api/analytics?days=" + state.days, {
                 credentials: "same-origin",
-                headers: { Accept: "application/json" }
+                headers: { Accept: "application/json" },
+                signal: controller ? controller.signal : undefined
             });
             var data = await response.json().catch(function () { return {}; });
             if (response.status === 401) {
@@ -326,11 +353,19 @@
             showDashboard();
             render(data);
         } catch (error) {
+            var noAnswer = error && (error.name === "AbortError" || error.name === "TypeError");
+            if (firstCheck && noAnswer) {
+                showUnreachable();
+                return;
+            }
             showDashboard();
-            errorMessage.textContent = error.message || "Analytics could not be loaded.";
+            errorMessage.textContent = error.name === "AbortError"
+                ? "The site took too long to answer. Try again in a moment."
+                : (error.message || "Analytics could not be loaded.");
             errorBanner.hidden = false;
             updatedLabel.textContent = "Last refresh failed";
         } finally {
+            window.clearTimeout(timer);
             setLoading(false);
         }
     }
@@ -365,11 +400,25 @@
         }
     });
 
+    // The heading says which period the numbers cover.
+    function syncRangeLabel() {
+        var chosen = rangeSelect.options[rangeSelect.selectedIndex];
+        document.getElementById("range-label").textContent =
+            (chosen ? chosen.textContent : "Last 30 days").toLowerCase();
+    }
+    syncRangeLabel();
+
     rangeSelect.addEventListener("change", function () {
         state.days = Number(rangeSelect.value) || 30;
+        syncRangeLabel();
         loadData();
     });
     document.getElementById("refresh-button").addEventListener("click", loadData);
+    document.getElementById("reach-retry-button").addEventListener("click", function () {
+        reachNote.hidden = true;
+        authDescription.textContent = "Checking your dashboard access…";
+        loadData();
+    });
     document.getElementById("retry-button").addEventListener("click", loadData);
     document.getElementById("logout-button").addEventListener("click", async function () {
         await fetch("/api/analytics/logout", {

@@ -2575,6 +2575,8 @@ body.night-mode .hero-cta {
     max-width: none;
     flex: 0 0 auto;
     object-fit: contain;
+    /* The drawings are soft pastels; this lifts their colour without redrawing them. */
+    filter: saturate(1.75);
 }
 
 .beyond-illustration__camera {

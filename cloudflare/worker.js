@@ -392,10 +392,20 @@ function ranked(map, limit = 8) {
         .slice(0, limit);
 }
 
+// The name the dashboard shows for each page, instead of its file name.
+const PAGE_NAMES = {
+    "": "Home",
+    "index": "Home",
+    "about": "About",
+    "play": "Play",
+    "project-1": "Zapp Account case study",
+    "project-2": "Growth campaigns case study",
+    "project-4": "PayZapp x IPL case study"
+};
+
 function pageLabel(path) {
-    if (path === "/" || path === "/index.html") return "Home";
-    if (path === "/about.html") return "About";
-    if (path === "/play.html") return "Play";
+    const key = path.replace(/^\//, "").replace(/\/$/, "").replace(/\.html$/, "");
+    if (PAGE_NAMES[key]) return PAGE_NAMES[key];
     return path
         .replace(/^\//, "")
         .replace(/\.html$/, "")
