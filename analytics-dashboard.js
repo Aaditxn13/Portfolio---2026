@@ -466,6 +466,94 @@
         });
     }
 
+    // --- On your site right now -------------------------------------------
+    // Asks the server every few seconds who has the site open at the moment.
+    var LIVE_REFRESH_MS = 15000;
+    var liveTimer = 0;
+    var livePanel = document.getElementById("live-panel");
+    var liveCount = document.getElementById("live-count");
+    var liveNote = document.getElementById("live-note");
+    var liveList = document.getElementById("live-list");
+
+    function formatDuration(seconds) {
+        var total = Math.max(0, Math.round(Number(seconds) || 0));
+        if (total < 60) return "under a minute";
+        var minutes = Math.floor(total / 60);
+        if (minutes < 60) return minutes + " min";
+        var hours = Math.floor(minutes / 60);
+        var rest = minutes % 60;
+        return hours + " h" + (rest ? " " + rest + " min" : "");
+    }
+
+    function renderLive(data) {
+        var people = (data && data.visitors) || [];
+        livePanel.classList.toggle("is-active", people.length > 0);
+        livePanel.classList.remove("is-unknown");
+        liveList.innerHTML = "";
+        liveList.hidden = !people.length;
+        if (!people.length) {
+            liveCount.textContent = "No one is on your site right now";
+            liveNote.textContent = "This updates by itself every few seconds.";
+            return;
+        }
+        liveCount.textContent = people.length === 1
+            ? "1 person is on your site right now"
+            : formatNumber(people.length) + " people are on your site right now";
+        liveNote.textContent = "";
+
+        people.forEach(function (person) {
+            var item = document.createElement("li");
+            item.className = "live-person";
+
+            var where = document.createElement("strong");
+            where.textContent = [person.city, person.country].filter(Boolean).join(", ") || "Unknown place";
+
+            var page = document.createElement("span");
+            page.className = "live-person__page";
+            page.textContent = "Looking at " + text(person.page);
+
+            var time = document.createElement("span");
+            time.className = "live-person__time";
+            time.textContent = "Here for " + formatDuration(person.activeSeconds);
+
+            var context = document.createElement("span");
+            context.className = "live-person__context";
+            context.textContent = [person.device, person.browser,
+                person.referrer && person.referrer !== "Direct" ? "from " + person.referrer : "came directly"]
+                .filter(Boolean).join(" · ");
+
+            item.append(where, page, time, context);
+            liveList.appendChild(item);
+        });
+    }
+
+    async function loadLive() {
+        if (dashboard.hidden || document.visibilityState !== "visible") return;
+        try {
+            var response = await fetch("/api/analytics/live", {
+                credentials: "same-origin",
+                headers: { Accept: "application/json" }
+            });
+            if (!response.ok) throw new Error("Live view unavailable");
+            renderLive(await response.json());
+        } catch (error) {
+            // Leave the last known list in place, but stop claiming it is current.
+            livePanel.classList.add("is-unknown");
+            liveNote.textContent = "Could not check just now. Trying again shortly.";
+            if (liveList.hidden) liveCount.textContent = "Live view is not available right now";
+        }
+    }
+
+    function startLive() {
+        loadLive();
+        if (liveTimer) return;
+        liveTimer = window.setInterval(loadLive, LIVE_REFRESH_MS);
+    }
+
+    document.addEventListener("visibilitychange", function () {
+        if (document.visibilityState === "visible") loadLive();
+    });
+
     async function loadData() {
         if (state.loading) return;
         setLoading(true);
@@ -492,6 +580,7 @@
             if (!response.ok) throw new Error(data.error || "Analytics could not be loaded.");
             showDashboard();
             render(data);
+            startLive();
         } catch (error) {
             var noAnswer = error && (error.name === "AbortError" || error.name === "TypeError");
             if (firstCheck && noAnswer) {

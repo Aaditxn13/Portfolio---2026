@@ -16,7 +16,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="analytics.css?v=analytics-pwa-4">
+    <link rel="stylesheet" href="analytics.css?v=analytics-pwa-5">
 </head>
 <body>
     <div class="auth-screen" id="auth-screen">
@@ -81,6 +81,15 @@
                     <h1 id="dashboard-title">Your portfolio, <span id="range-label">last 30 days</span></h1>
                 </div>
                 <p class="updated-label" id="updated-label">Loading the latest activity…</p>
+            </section>
+
+            <section class="live-panel" id="live-panel" aria-label="On your site right now">
+                <p class="live-panel__summary">
+                    <i class="live-dot" aria-hidden="true"></i>
+                    <strong id="live-count">Checking who is here…</strong>
+                    <span id="live-note"></span>
+                </p>
+                <ul class="live-list" id="live-list" hidden></ul>
             </section>
 
             <div class="error-banner" id="error-banner" role="alert" hidden>
@@ -202,7 +211,7 @@
             </section>
         </main>
     </div>
-    <script src="analytics-dashboard.js?v=analytics-pwa-4" defer></script>
+    <script src="analytics-dashboard.js?v=analytics-pwa-5" defer></script>
     <script>
         // If the dashboard's own script never starts (for example a blocker
         // stopped the file), say so instead of waiting forever.

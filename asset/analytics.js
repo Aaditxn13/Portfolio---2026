@@ -124,6 +124,52 @@
         }
     }, 30_000);
 
+    // --- "On the site right now" ------------------------------------------
+    // While this tab is the one being looked at, say "still here" every 20
+    // seconds, and say "left" when the tab is hidden or closed. The dashboard
+    // uses this to show who is on the site at the moment and for how long.
+    var HEARTBEAT_MS = 20_000;
+    var heartbeatTimer = 0;
+
+    function startHeartbeat() {
+        if (heartbeatTimer) return;
+        heartbeatTimer = window.setInterval(function () {
+            if (document.visibilityState === "visible") send("heartbeat");
+        }, HEARTBEAT_MS);
+    }
+
+    function stopHeartbeat() {
+        window.clearInterval(heartbeatTimer);
+        heartbeatTimer = 0;
+    }
+
+    var saidLeft = false;
+
+    function arrive() {
+        saidLeft = false;
+        send("heartbeat");
+        startHeartbeat();
+    }
+
+    // Hiding and closing a tab both fire; "left" is said once.
+    function leave() {
+        stopHeartbeat();
+        if (saidLeft) return;
+        saidLeft = true;
+        send("leave");
+    }
+
+    document.addEventListener("visibilitychange", function () {
+        if (document.visibilityState === "visible") arrive();
+        else leave();
+    });
+    window.addEventListener("pagehide", leave);
+    // Coming back to this page with the browser's Back button.
+    window.addEventListener("pageshow", function (event) {
+        if (event.persisted) arrive();
+    });
+    if (document.visibilityState === "visible") startHeartbeat();
+
     var depthSent = { 50: false, 90: false };
     function recordScrollDepth() {
         var scrollable = document.documentElement.scrollHeight - window.innerHeight;

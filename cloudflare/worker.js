@@ -9,6 +9,7 @@
 //   /api/analytics/auth      dashboard sign-in
 //   /api/analytics/logout    dashboard sign-out
 //   /api/analytics           dashboard numbers (signed-in only)
+//   /api/analytics/live      who is on the site right now (signed-in only)
 //   /analytics               the dashboard page (same as /analytics.html)
 //   /v/<version>/asset/...   video and audio, with byte-range support
 //                            (needed by Safari; plain static files do not
@@ -34,8 +35,17 @@ const ALLOWED_EVENTS = new Set([
     "outbound_click",
     "contact_click",
     "engaged_30s",
-    "scroll_depth"
+    "scroll_depth",
+    // "Still here" signals for the dashboard's live view. They update one
+    // row per visit in the presence table and are not stored as events.
+    "heartbeat",
+    "leave"
 ]);
+
+// A visitor counts as "on the site right now" if their page said "still
+// here" within this many seconds. Pages say so every 20 seconds while they
+// are the tab being looked at (see asset/analytics.js).
+const LIVE_WINDOW_SECONDS = 50;
 
 const BOT_PATTERN = /bot|crawler|spider|headless|preview|facebookexternalhit|slurp/i;
 
@@ -295,6 +305,45 @@ async function handleTrack(request, env, ctx) {
         ? Math.max(0, Math.min(100, Number(payload.value)))
         : null;
 
+    const visit = {
+        sessionId,
+        visitorId,
+        path: cleanPath(payload?.path),
+        now: new Date().toISOString(),
+        device: classifyDevice(userAgent),
+        browser: classifyBrowser(userAgent),
+        country: cleanText(countryName(countryCode), 80),
+        city: cleanText(String(request.cf?.city || ""), 80),
+        referrer: safeReferrer(payload?.referrer)
+    };
+
+    if (eventName === "heartbeat" || eventName === "leave") {
+        try {
+            await withPresenceTable(env, () =>
+                (eventName === "leave" ? presenceLeave(env, visit) : presenceSeen(env, visit)).run()
+            );
+        } catch (error) {
+            console.error("Presence write failed", error);
+        }
+        return new Response(null, {
+            status: 204,
+            headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" }
+        });
+    }
+
+    if (eventName === "page_view") {
+        // Show up in the live view the moment a page opens. Not waited for:
+        // the page view itself is what must be stored.
+        ctx.waitUntil(
+            withPresenceTable(env, () => presenceSeen(env, visit).run())
+                .then(() => (Math.random() < 0.05
+                    ? env.DB.prepare("DELETE FROM presence WHERE last_seen < ?1")
+                        .bind(new Date(Date.now() - 2 * DAY).toISOString()).run()
+                    : null))
+                .catch((error) => console.error("Presence write failed", error))
+        );
+    }
+
     try {
         await env.DB.prepare(
             `INSERT INTO events
@@ -329,6 +378,137 @@ async function handleTrack(request, env, ctx) {
             "Cache-Control": "no-store",
             "X-Content-Type-Options": "nosniff"
         }
+    });
+}
+
+/* ---------- who is on the site right now ---------- */
+
+// One row per visit (a browser tab's session): the page it is on, when it was
+// last heard from, and how long it has been looked at in total.
+const PRESENCE_TABLE = `CREATE TABLE IF NOT EXISTS presence (
+    session_id     TEXT PRIMARY KEY,
+    visitor_id     TEXT NOT NULL,
+    path           TEXT NOT NULL DEFAULT '/',
+    started_at     TEXT NOT NULL,
+    last_seen      TEXT NOT NULL,
+    active_seconds INTEGER NOT NULL DEFAULT 0,
+    away           INTEGER NOT NULL DEFAULT 0,
+    device         TEXT NOT NULL DEFAULT '',
+    browser        TEXT NOT NULL DEFAULT '',
+    country        TEXT NOT NULL DEFAULT 'Unknown',
+    city           TEXT NOT NULL DEFAULT '',
+    referrer       TEXT NOT NULL DEFAULT 'Direct'
+)`;
+
+// Runs a presence query; if the table is not there yet (first use after this
+// feature was published), creates it and tries once more.
+async function withPresenceTable(env, run) {
+    try {
+        return await run();
+    } catch (error) {
+        if (!/no such table/i.test(String(error?.message || error))) throw error;
+        await env.DB.prepare(PRESENCE_TABLE).run();
+        return await run();
+    }
+}
+
+// Seconds between the stored "last heard from" and this signal, counted as
+// time spent on the site only if the visitor was here and the gap is short
+// (a longer gap means the tab was closed or asleep in between).
+const presenceGap = (now) => `CASE
+    WHEN presence.away = 0
+     AND (julianday(${now}) - julianday(presence.last_seen)) * 86400 BETWEEN 0 AND 60
+    THEN CAST(ROUND((julianday(${now}) - julianday(presence.last_seen)) * 86400) AS INTEGER)
+    ELSE 0 END`;
+
+function presenceSeen(env, visit) {
+    return env.DB.prepare(
+        `INSERT INTO presence
+            (session_id, visitor_id, path, started_at, last_seen, device, browser, country, city, referrer)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)
+         ON CONFLICT(session_id) DO UPDATE SET
+             active_seconds = presence.active_seconds + ${presenceGap("?5")},
+             path = excluded.path,
+             last_seen = excluded.last_seen,
+             away = 0`
+    ).bind(
+        visit.sessionId, visit.visitorId, visit.path, visit.now, visit.now,
+        visit.device, visit.browser, visit.country, visit.city, visit.referrer
+    );
+}
+
+// The tab was closed, hidden or moved to another page. Only counts if the
+// visit is still on the page that is being left: a "leave" from the previous
+// page can arrive after the next page has already said hello.
+function presenceLeave(env, visit) {
+    return env.DB.prepare(
+        `UPDATE presence
+            SET active_seconds = presence.active_seconds + ${presenceGap("?3")},
+                last_seen = ?3,
+                away = 1
+          WHERE session_id = ?1 AND path = ?2`
+    ).bind(visit.sessionId, visit.path, visit.now);
+}
+
+async function handleLive(request, env, ctx) {
+    if (request.method !== "GET") {
+        return json({ error: "Method not allowed." }, 405, { Allow: "GET" });
+    }
+    if (!(await allowed(request, env, ctx, "read"))) return tooMany();
+    if (!isAnalyticsConfigured(env)) {
+        return json({ error: "Analytics is not configured.", code: "NOT_CONFIGURED" }, 503);
+    }
+    if (!(await hasValidSession(request, env))) {
+        return json({ error: "Authentication required.", code: "UNAUTHORIZED" }, 401);
+    }
+
+    const now = Date.now();
+    let rows = [];
+    try {
+        const result = await env.DB.prepare(
+            `SELECT visitor_id AS visitorId, path, started_at AS startedAt, last_seen AS lastSeen,
+                    active_seconds AS activeSeconds, device, browser, country, city, referrer
+               FROM presence
+              WHERE away = 0 AND last_seen >= ?1
+              ORDER BY last_seen DESC`
+        ).bind(new Date(now - LIVE_WINDOW_SECONDS * 1000).toISOString()).all();
+        rows = result.results || [];
+    } catch (error) {
+        // No one has visited since the live view was added: nothing to show.
+        if (!/no such table/i.test(String(error?.message || error))) {
+            console.error("Presence read failed", error);
+            return json({ error: "Live visitors could not be loaded." }, 503);
+        }
+    }
+
+    // One entry per person: someone with two tabs open is still one visitor.
+    // Their most recently active tab is the one shown.
+    const people = new Map();
+    for (const row of rows) {
+        const sinceLast = Math.max(0, Math.round((now - Date.parse(row.lastSeen)) / 1000));
+        const seconds = (row.activeSeconds || 0) + Math.min(sinceLast, LIVE_WINDOW_SECONDS);
+        const known = people.get(row.visitorId);
+        if (known) {
+            known.activeSeconds += seconds;
+            continue;
+        }
+        people.set(row.visitorId, {
+            visitorId: row.visitorId.slice(0, 8),
+            page: pageLabel(row.path),
+            activeSeconds: seconds,
+            startedAt: row.startedAt,
+            country: row.country || "Unknown",
+            city: row.city || "",
+            device: row.device || "Unknown",
+            browser: row.browser || "Unknown",
+            referrer: referrerLabel(row.referrer)
+        });
+    }
+
+    return json({
+        generatedAt: new Date(now).toISOString(),
+        activeNow: people.size,
+        visitors: [...people.values()]
     });
 }
 
@@ -719,6 +899,7 @@ export default {
             if (path === "/api/analytics/track") return await handleTrack(request, env, ctx);
             if (path === "/api/analytics/auth") return await handleAuth(request, env, ctx);
             if (path === "/api/analytics/logout") return handleLogout(request);
+            if (path === "/api/analytics/live") return await handleLive(request, env, ctx);
             if (path === "/api/analytics") return await handleReport(request, env, ctx, url);
             if (path.startsWith("/api/")) return json({ error: "Not found." }, 404);
             if (path === "/analytics" || path === "/analytics/" || path === "/analytics.html") {

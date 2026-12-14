@@ -1153,3 +1153,106 @@ td {
         display: flex;
     }
 }
+
+/* ===== On your site right now ==============================================
+   A strip above the numbers. Quiet when nobody is on the site; when someone
+   is, it turns green, the dot pulses and each person gets a card. */
+.live-panel {
+    margin-bottom: 22px;
+    padding: 14px 18px;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: var(--surface);
+    transition: background .3s, border-color .3s;
+}
+
+.live-panel.is-active {
+    border-color: rgba(79, 119, 91, .45);
+    background: var(--accent-soft);
+}
+
+.live-panel__summary {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px 10px;
+    margin: 0;
+    font-size: 15px;
+}
+
+.live-panel__summary strong {
+    font-weight: 600;
+}
+
+.live-panel__summary span {
+    color: var(--muted);
+    font-size: 13px;
+}
+
+.live-dot {
+    width: 9px;
+    height: 9px;
+    flex: 0 0 auto;
+    border-radius: 50%;
+    background: var(--line-strong);
+}
+
+.live-panel.is-active .live-dot {
+    background: var(--accent);
+    box-shadow: 0 0 0 0 rgba(79, 119, 91, .5);
+    animation: live-pulse 1.8s ease-out infinite;
+}
+
+.live-panel.is-unknown .live-dot {
+    background: var(--line-strong);
+    animation: none;
+}
+
+@keyframes live-pulse {
+    to { box-shadow: 0 0 0 9px rgba(79, 119, 91, 0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .live-panel.is-active .live-dot { animation: none; }
+}
+
+.live-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    gap: 10px;
+    margin: 14px 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+.live-person {
+    display: grid;
+    gap: 3px;
+    padding: 12px 14px;
+    border-radius: 10px;
+    background: var(--surface);
+    font-size: 13px;
+    line-height: 1.4;
+}
+
+.live-person strong {
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.live-person__time {
+    color: var(--accent);
+    font-weight: 600;
+}
+
+.live-person__context {
+    color: var(--muted);
+    font-size: 12px;
+}
+
+@media (max-width: 720px) {
+    .live-panel {
+        margin-bottom: 16px;
+        padding: 12px 14px;
+    }
+}
