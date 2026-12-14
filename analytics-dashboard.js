@@ -335,7 +335,8 @@
     window.addEventListener("resize", function () {
         window.clearTimeout(resizeTimer);
         resizeTimer = window.setTimeout(function () {
-            if (lastTimeline && !dashboard.hidden) renderTimeline(lastTimeline);
+            var overview = document.getElementById("panel-overview");
+            if (lastTimeline && !dashboard.hidden && !overview.hidden) renderTimeline(lastTimeline);
         }, 180);
     });
 
@@ -393,40 +394,41 @@
     }
 
     function renderVisitors(visitors) {
-        var body = document.getElementById("visitors-body");
+        var list = document.getElementById("visitors-list");
         var empty = document.getElementById("empty-state");
-        var tableWrap = document.querySelector(".table-wrap");
-        body.innerHTML = "";
+        clearLoading(list);
 
         if (!visitors.length) {
-            tableWrap.hidden = true;
+            list.hidden = true;
             empty.hidden = false;
             return;
         }
 
-        tableWrap.hidden = false;
+        list.hidden = false;
         empty.hidden = true;
         visitors.forEach(function (visitor) {
-            var row = document.createElement("tr");
+            var item = document.createElement("li");
+            item.className = "visitor";
 
-            var visitorCell = document.createElement("td");
-            var visitorId = document.createElement("span");
-            visitorId.className = "visitor-id";
-            visitorId.textContent = visitor.visitorId;
-            visitorCell.appendChild(visitorId);
+            var who = document.createElement("div");
+            var place = document.createElement("strong");
+            place.className = "visitor__place";
+            place.textContent = [visitor.city, visitor.country].filter(Boolean).join(", ") || "Unknown place";
+            var meta = document.createElement("span");
+            meta.className = "visitor__meta";
+            meta.textContent = [visitor.device, visitor.browser,
+                visitor.referrer && visitor.referrer !== "Direct" ? "from " + visitor.referrer : "came directly"]
+                .filter(Boolean).join(" · ");
+            who.append(place, meta);
 
-            var lastSeen = document.createElement("td");
-            lastSeen.textContent = formatRelativeTime(visitor.lastSeen);
-
-            var location = document.createElement("td");
-            location.textContent = [visitor.city, visitor.country].filter(Boolean).join(", ") || "Unknown";
-
-            var context = document.createElement("td");
-            context.textContent = visitor.device + " · " + visitor.browser + " · " + visitor.referrer;
-
-            var pagesCell = document.createElement("td");
             var tags = document.createElement("div");
             tags.className = "page-tags";
+            if (visitor.resumeDownloaded) {
+                var resume = document.createElement("span");
+                resume.className = "status-pill status-pill--yes";
+                resume.textContent = "Downloaded resume";
+                tags.appendChild(resume);
+            }
             visitor.pages.slice(0, 4).forEach(function (page) {
                 var tag = document.createElement("span");
                 tag.className = "page-tag";
@@ -436,20 +438,27 @@
             if (visitor.pages.length > 4) {
                 var more = document.createElement("span");
                 more.className = "page-tag";
-                more.textContent = "+" + (visitor.pages.length - 4);
+                more.textContent = "+" + (visitor.pages.length - 4) + " more";
                 tags.appendChild(more);
             }
-            pagesCell.appendChild(tags);
 
-            var resume = document.createElement("td");
-            var status = document.createElement("span");
-            status.className = "status-pill" + (visitor.resumeDownloaded ? " status-pill--yes" : "");
-            status.textContent = visitor.resumeDownloaded ? "Downloaded" : "No";
-            resume.appendChild(status);
+            var when = document.createElement("span");
+            when.className = "visitor__when";
+            when.textContent = formatRelativeTime(visitor.lastSeen);
+            when.title = "Anonymous ID " + text(visitor.visitorId);
 
-            row.append(visitorCell, lastSeen, location, context, pagesCell, resume);
-            body.appendChild(row);
+            item.append(who, when, tags);
+            list.appendChild(item);
         });
+    }
+
+    // The three shortcuts on the Overview tab: the top page, source and country.
+    function renderHighlight(id, items, unit, fallback) {
+        var top = (items || [])[0];
+        document.getElementById(id).textContent = top ? text(top.label) : "Nothing yet";
+        document.getElementById(id + "-note").textContent = top
+            ? formatNumber(top.value) + " " + unit + (top.value === 1 ? "" : "s") + " · see all"
+            : fallback;
     }
 
     function render(data) {
@@ -460,6 +469,9 @@
         renderRanking("countries-list", data.countries);
         renderDevices(data.devices, data.metrics.pageViews);
         renderVisitors(data.recentVisitors);
+        renderHighlight("highlight-page", data.topPages, "view", "See all pages");
+        renderHighlight("highlight-source", data.referrers, "view", "See all sources");
+        renderHighlight("highlight-country", data.countries, "view", "See all countries");
         updatedLabel.textContent = "Updated " + new Date(data.generatedAt).toLocaleTimeString(undefined, {
             hour: "numeric",
             minute: "2-digit"
@@ -629,17 +641,50 @@
         }
     });
 
-    // The heading says which period the numbers cover.
-    function syncRangeLabel() {
-        var chosen = rangeSelect.options[rangeSelect.selectedIndex];
-        document.getElementById("range-label").textContent =
-            (chosen ? chosen.textContent : "Last 30 days").toLowerCase();
+    // --- Tabs ---------------------------------------------------------------
+    // One section is shown at a time. The address remembers which
+    // (…/analytics#pages), so reloading stays on the same tab.
+    var tabs = Array.prototype.slice.call(document.querySelectorAll(".tab"));
+
+    function showTab(name, moveFocus) {
+        if (!tabs.some(function (tab) { return tab.getAttribute("data-tab") === name; })) name = "overview";
+        tabs.forEach(function (tab) {
+            var current = tab.getAttribute("data-tab") === name;
+            tab.classList.toggle("is-current", current);
+            tab.setAttribute("aria-selected", current ? "true" : "false");
+            tab.tabIndex = current ? 0 : -1;
+            if (current && moveFocus) tab.focus();
+        });
+        document.querySelectorAll(".tab-panel").forEach(function (panel) {
+            panel.hidden = panel.getAttribute("data-panel") !== name;
+        });
+        try {
+            window.history.replaceState(null, "", name === "overview" ? window.location.pathname : "#" + name);
+        } catch (_) { /* the address is a nicety */ }
+        // The chart counts how many dates fit, which it can only do on screen.
+        if (name === "overview" && lastTimeline) renderTimeline(lastTimeline);
     }
-    syncRangeLabel();
+
+    tabs.forEach(function (tab, index) {
+        tab.addEventListener("click", function () { showTab(tab.getAttribute("data-tab")); });
+        tab.addEventListener("keydown", function (event) {
+            var step = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
+            if (!step) return;
+            event.preventDefault();
+            var next = tabs[(index + step + tabs.length) % tabs.length];
+            showTab(next.getAttribute("data-tab"), true);
+        });
+    });
+    document.querySelectorAll("[data-go-tab]").forEach(function (button) {
+        button.addEventListener("click", function () {
+            showTab(button.getAttribute("data-go-tab"));
+            window.scrollTo({ top: 0, behavior: "smooth" });
+        });
+    });
+    showTab(window.location.hash.replace("#", "") || "overview");
 
     rangeSelect.addEventListener("change", function () {
         state.days = Number(rangeSelect.value) || 30;
-        syncRangeLabel();
         loadData();
     });
     document.getElementById("refresh-button").addEventListener("click", loadData);
